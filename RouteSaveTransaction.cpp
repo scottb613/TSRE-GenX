@@ -148,21 +148,31 @@ bool restoreManifest(const QString &routeRoot,
     for(const QJsonValue &value : entries){
         const QJsonObject entry = value.toObject();
         const QString destination = entry.value("destination").toString();
-        SaveProgress::report(QString("Restoring previous save file: %1").arg(QFileInfo(destination).fileName()));
-        if(!isInsideRoute(destination, routeRoot)){
+        if(!QDir::isAbsolutePath(destination) || !isInsideRoute(destination, routeRoot)
+                || !entry.value("existed").isBool()){
             if(error)
-                *error = QString("Recovery destination is outside the active route: %1")
-                        .arg(destination);
+                *error = QString("Invalid recovery file entry for %1").arg(destination);
             return false;
         }
 
         if(entry.value("existed").toBool()){
-            const QString backup = generationDir + "/" + entry.value("backup").toString();
-            if(!QFileInfo::exists(backup)){
+            const QString backupName = entry.value("backup").toString();
+            if(backupName.isEmpty() || backupName == "." || backupName == ".."
+                    || backupName.contains('/') || backupName.contains('\\')
+                    || !QFileInfo(generationDir + "/" + backupName).isFile()){
                 if(error)
-                    *error = QString("Recovery backup is missing: %1").arg(backup);
+                    *error = QString("Recovery backup is missing or invalid for %1").arg(destination);
                 return false;
             }
+        }
+    }
+
+    for(const QJsonValue &value : entries){
+        const QJsonObject entry = value.toObject();
+        const QString destination = entry.value("destination").toString();
+        SaveProgress::report(QString("Restoring previous save file: %1").arg(QFileInfo(destination).fileName()));
+        if(entry.value("existed").toBool()){
+            const QString backup = generationDir + "/" + entry.value("backup").toString();
             if(!copyAtomically(backup, destination, error))
                 return false;
         } else if(QFileInfo::exists(destination) && !QFile::remove(destination)){
@@ -465,19 +475,29 @@ bool RouteSaveTransaction::recoverInterrupted(const QString &routeRoot,
         const QString generationDir = root.filePath(name);
         QString manifestError;
         QJsonObject manifest = readManifest(generationDir, &manifestError);
-        if(manifest.isEmpty()){
-            // A process can stop after creating the generation directory but
-            // before its first atomic manifest commit. No route file has been
-            // touched at that point, so this orphan is safe to remove.
-            QDir(generationDir).removeRecursively();
-            continue;
+        const QString state = manifest.value("state").toString();
+        const QJsonValue files = manifest.value("files");
+        const QString manifestRoute = manifest.value("routeRoot").toString();
+        const bool knownState = state == "preparing" || state == "prepared"
+                || state == "committing" || state == "complete"
+                || state == "rolled_back" || state == "backup_failed";
+        if(!manifestError.isEmpty() || !knownState || manifest.value("version") != QJsonValue(1)
+                || !QDir::isAbsolutePath(manifestRoute)
+                || normalizedPath(manifestRoute).compare(cleanRouteRoot, Qt::CaseInsensitive) != 0
+                || !files.isArray()
+                || (state == "committing" && files.toArray().isEmpty())){
+            if(message)
+                *message = QString("Route save recovery stopped. Backups were preserved in %1: %2")
+                        .arg(generationDir, manifestError.isEmpty()
+                             ? QString("Invalid or unsupported recovery manifest") : manifestError);
+            return false;
         }
 
-        const QString state = manifest.value("state").toString();
         if(state == "committing"){
             if(!restoreManifest(cleanRouteRoot, generationDir, manifest, &manifestError)){
                 if(message)
-                    *message = manifestError;
+                    *message = QString("Route save recovery stopped. Backups were preserved in %1: %2")
+                            .arg(generationDir, manifestError);
                 return false;
             }
             recovered.append(name);

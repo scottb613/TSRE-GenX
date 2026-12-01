@@ -206,6 +206,40 @@ int main(int argc, char **argv) {
     if(recoveryMessage.isEmpty())
         return fail("Successful recovery was not reported.");
 
+    const auto verifyPreservedRecovery = [&](const QString &name, const QByteArray &manifestData) {
+        const QString isolatedRoot = backupRoot + "-invalid-" + name;
+        const QString generation = isolatedRoot + "/generation";
+        const QString backup = generation + "/0000-sample.tdb";
+        if(!QDir().mkpath(generation) || !writeFile(backup, "original-backup")
+                || !writeFile(tdb, "partially-saved")
+                || (!manifestData.isNull() && !writeFile(generation + "/manifest.json", manifestData)))
+            return false;
+
+        QString message;
+        return !RouteSaveTransaction::recoverInterrupted(routeRoot, isolatedRoot, &message)
+                && message.contains(generation)
+                && readFile(backup) == "original-backup"
+                && readFile(tdb) == "partially-saved";
+    };
+
+    if(!verifyPreservedRecovery("missing", QByteArray())
+            || !verifyPreservedRecovery("malformed", "{")
+            || !verifyPreservedRecovery("ambiguous", "{}"))
+        return fail("Invalid or missing manifests must preserve route files and backups.");
+
+    manifest.insert("state", "unknown");
+    if(!verifyPreservedRecovery("unknown-state", QJsonDocument(manifest).toJson()))
+        return fail("An unrecognized recovery state must preserve route files and backups.");
+
+    manifest.insert("state", "committing");
+    QJsonObject invalidEntry = fileEntry;
+    invalidEntry.insert("destination", routeRoot + "/invalid.tdb");
+    invalidEntry.remove("existed");
+    files.append(invalidEntry);
+    manifest.insert("files", files);
+    if(!verifyPreservedRecovery("invalid-entry", QJsonDocument(manifest).toJson()))
+        return fail("A malformed later entry must be detected before restoring any file.");
+
     std::fprintf(stdout, "RouteSaveTransaction tests passed.\n");
     return 0;
 }

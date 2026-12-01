@@ -703,8 +703,8 @@ void RouteEditorGLWidget::timerEvent(QTimerEvent *) {
         if (Game::lockCamera) emit updStatus(QString("camera"), QString("Camera LOCK")); else emit updStatus(QString("camera"), QString("Camera FREE"));
         if (Game::cameraStickToTerrain) emit updStatus(QString("camterr"), QString("Cam Terrain LOCK")); else emit updStatus(QString("camterr"), QString("Cam Terrain FREE"));
 
-        if(autoAddToTDB == true) emit updStatus(QString("autotdb"), QString("AutoTDB: ON")); else emit updStatus(QString("autotdb"), QString("AutoTDB: OFF"));  /// EFO Added to
-        if(Game::writeTDB == false) emit updStatus(QString("autotdb"), QString("WriteTDB: OFF"));   /// EFO Added to
+        emit updStatus("autotdb", !Game::writeTDB ? "WriteTDB: OFF"
+                       : (autoAddToTDB ? "AutoTDB: ON" : "AutoTDB: OFF"));
         if(stickPointerToTerrain == true) emit updStatus(QString("stickterr"), QString("StickToTerrain: ON")); else emit updStatus(QString("stickterr"), QString("Stick to All: ON"));  /// EFO Added to
         if(resizeTool == true) emit updStatus(QString("resize"), QString("Resize: ON")); else emit updStatus(QString("resize"), QString("Resize: OFF"));  /// EFO Added to
         if(translateTool == true) emit updStatus(QString("translate"), QString("Translate: ON")); else emit updStatus(QString("translate"), QString("Translate: OFF"));  /// EFO Added to
@@ -1592,9 +1592,7 @@ void RouteEditorGLWidget::handleSelection() {
         if(ww == 0){
             if (selectedObj != NULL) {
                 selectedObj->unselect();
-                if (autoAddToTDB){
-                    route->addToTDBIfNotExist((WorldObj*)selectedObj);
-                }
+                autoAddSelectionToTDB(selectedObj);
                 if(Game::debugOutput) qDebug() << "REGLW 687";
                 setSelectedObj(NULL);
             }
@@ -1639,9 +1637,7 @@ void RouteEditorGLWidget::handleSelection() {
                 } else {
                   if (selectedWorldObj != NULL && twobj != selectedWorldObj) {
                     selectedWorldObj->unselect();
-                    if (autoAddToTDB) {
-                        route->addToTDBIfNotExist(selectedWorldObj); if(Game::debugOutput) qDebug() << "REGLW 728";
-                    }
+                    autoAddSelectionToTDB(selectedWorldObj);
                 }
                 lastSelectedObj = selectedObj;
                 RulerObj *clickedRuler = dynamic_cast<RulerObj*>(twobj);
@@ -1729,8 +1725,7 @@ void RouteEditorGLWidget::handleSelection() {
                     }
                 } else {
                     selectedObj->unselect();
-                    if (autoAddToTDB)
-                        route->addToTDBIfNotExist((WorldObj*)selectedObj); // if(Game::debugOutput) qDebug() << "REGLW 754";
+                    autoAddSelectionToTDB(selectedObj);
                     setSelectedObj(NULL);
                 }
             }
@@ -1744,9 +1739,7 @@ void RouteEditorGLWidget::handleSelection() {
         } else if( ww == 11 ){
             if (selectedObj != NULL) {
                 selectedObj->unselect();
-                if (autoAddToTDB){
-                    route->addToTDBIfNotExist((WorldObj*)selectedObj);
-                }
+                autoAddSelectionToTDB(selectedObj);
                 if(Game::debugOutput) qDebug() << "REGLW 769";
                 setSelectedObj(NULL);
             }
@@ -1764,9 +1757,7 @@ void RouteEditorGLWidget::handleSelection() {
         } else if( ww == 12 ){
             if (selectedObj != NULL) {
                 selectedObj->unselect();
-                if (autoAddToTDB){
-                    route->addToTDBIfNotExist((WorldObj*)selectedObj);
-                }
+                autoAddSelectionToTDB(selectedObj);
                 if(Game::debugOutput) qDebug() << "REGLW 787";
                 setSelectedObj(NULL);
             }
@@ -1782,9 +1773,7 @@ void RouteEditorGLWidget::handleSelection() {
         } else if( ww == 13 ){
             if (selectedObj != NULL) {
                 selectedObj->unselect();
-                if (autoAddToTDB){
-                    route->addToTDBIfNotExist((WorldObj*)selectedObj);
-                }
+                autoAddSelectionToTDB(selectedObj);
                 if(Game::debugOutput) qDebug() << "REGLW 803";
                 setSelectedObj(NULL);
             }
@@ -1802,9 +1791,7 @@ void RouteEditorGLWidget::handleSelection() {
         } else {
             if (selectedObj != NULL) {
                 selectedObj->unselect();
-                if (autoAddToTDB){
-                    route->addToTDBIfNotExist((WorldObj*)selectedObj);
-                }
+                autoAddSelectionToTDB(selectedObj);
                 if(Game::debugOutput) qDebug() << "REGLW 821";
                 setSelectedObj(NULL);
             }
@@ -2073,6 +2060,11 @@ void RouteEditorGLWidget::showPlacementSuccess() {
     playPlacementSound("SCOprogress.wav");
 }
 
+void RouteEditorGLWidget::autoAddSelectionToTDB(GameObj *obj){
+    if(Game::writeTDB && autoAddToTDB && obj != nullptr && obj->typeObj == GameObj::worldobj)
+        route->addToTDBIfNotExist(static_cast<WorldObj*>(obj));
+}
+
 void RouteEditorGLWidget::showModeChange() {
     playPlacementSound("SCOpress.wav");
 }
@@ -2274,8 +2266,7 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
         case Qt::Key_Q:
             if (keyControlEnabled)
             {
-                autoAddToTDB = !autoAddToTDB;
-                showModeChange();
+                statusPanelCommand("autotdb");
                 break;
             }
             else if (keyShiftEnabled)
@@ -2754,9 +2745,7 @@ void RouteEditorGLWidget::mousePressEvent(QMouseEvent *event) {
             }
             if (selectedObj != NULL) {
                 selectedObj->unselect();
-                if (autoAddToTDB)
-                    if (selectedObj->typeObj == GameObj::worldobj)
-                        route->addToTDBIfNotExist((WorldObj*) selectedObj);  // if(Game::debugOutput) qDebug() << "REGLW 1284";
+                autoAddSelectionToTDB(selectedObj);
             }
             Undo::StateBeginIfNotExist();
 
@@ -2804,9 +2793,7 @@ void RouteEditorGLWidget::mousePressEvent(QMouseEvent *event) {
             makeCurrent();
             if (selectedObj != NULL) {
                 selectedObj->unselect();
-                if (autoAddToTDB)
-                    if (selectedObj->typeObj == GameObj::worldobj)
-                        route->addToTDBIfNotExist((WorldObj*) selectedObj);
+                autoAddSelectionToTDB(selectedObj);
             }
             Undo::StateBeginIfNotExist();
             lastNewObjPosT[0] = camera->pozT[0];
@@ -9057,8 +9044,7 @@ void RouteEditorGLWidget::pickObjRotElevForPlacement(){
 }
 
 namespace {
-// First verified profile: the animated 42 m XTracks table. Filename is only
-// a candidate filter; check the actual bridge, animation and radial paths.
+// Check the verified 42 m bridge and animation, then validate the authored radial paths.
 bool ortsTurntableEntry(WorldObj *obj, OrtsTurntableConfig::Entry &entry) {
     if(obj == NULL || obj->typeID != WorldObj::trackobj ||
             !OrtsTurntableConfig::is42mShapeReference(obj->fileName) ||
@@ -9101,13 +9087,11 @@ bool ortsTurntableEntry(WorldObj *obj, OrtsTurntableConfig::Entry &entry) {
     if(found == sections->shape.end() || found->second == NULL) return false;
     const TrackShape *shape = found->second;
     if(!OrtsTurntableConfig::is42mShapeReference(shape->filename) ||
-            shape->roadshape || shape->numpaths != 18 || shape->path == NULL) return false;
-    for(int i = 0; i < 18; ++i) {
+            shape->roadshape ||
+            !OrtsTurntableConfig::hasRadialPaths(shape->path, shape->numpaths, 21, -0.18)) return false;
+    for(int i = 0; i < shape->numpaths; ++i) {
         const auto &path = shape->path[i];
-        const double angle = i * 3.14159265358979323846 / 18.0;
-        if(path.n != 2 || !close(path.rotDeg, i*10) ||
-                !close(path.pos[0], -21*std::sin(angle)) || !close(path.pos[1], -0.18) ||
-                !close(path.pos[2], 21*(1-std::cos(angle)))) return false;
+        if(path.n != 2) return false;
         double length = 0;
         for(int j = 0; j < path.n; ++j) {
             const auto section = sections->sekcja.find(path.sect[j]);

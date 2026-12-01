@@ -34,6 +34,26 @@
 
 double MapDataUrlImage::Resolution = 640;
 
+static QUrl imageryRequestUrl(double latitude, double longitude, double zoom, double resolution){
+    const bool google = Game::mapEngine.compare("Google", Qt::CaseInsensitive) == 0;
+    QString urlTemplate = Game::imageMapsUrl;
+    if(!google)
+        urlTemplate += Game::MapAPIKey;
+    urlTemplate.replace("{lat}", QString::number(latitude));
+    urlTemplate.replace("{lon}", QString::number(longitude));
+    urlTemplate.replace("{zoom}", QString::number(zoom + Game::imageMapsZoomOffset));
+    urlTemplate.replace("{res}", QString::number(resolution));
+
+    QUrl url(urlTemplate);
+    if(google){
+        QUrlQuery query(url);
+        query.removeAllQueryItems("key");
+        query.addQueryItem("key", Game::MapAPIKey);
+        url.setQuery(query);
+    }
+    return url;
+}
+
 MapDataUrlImage::MapDataUrlImage(double zoom) {
     this->zoom = zoom;
 }
@@ -199,12 +219,7 @@ void MapDataUrlImage::autoTimerGet(){
     for(int i = 0; i < requests.size(); i++){
         if(requests[i].complete == true)
             continue;
-        QString imageMapsUrl = Game::imageMapsUrl + Game::MapAPIKey;
-        imageMapsUrl.replace("{lat}", QString::number(requests[i].lat));
-        imageMapsUrl.replace("{lon}", QString::number(requests[i].lon));
-        imageMapsUrl.replace("{zoom}", QString::number(requests[i].zoom + Game::imageMapsZoomOffset));  /// EFO Adjustment for MapBox
-        imageMapsUrl.replace("{res}", QString::number(Resolution));
-        QNetworkRequest req(QUrl(QString("")+imageMapsUrl));
+        QNetworkRequest req(imageryRequestUrl(requests[i].lat, requests[i].lon, requests[i].zoom, Resolution));
         qDebug() << "Requesting map imagery from" << req.url().host();
 
         QNetworkReply* r = mgr->get(req);
@@ -280,12 +295,7 @@ void MapDataUrlImage::get(LatitudeLongitudeCoordinate* center, double tzoom) {
     // the HTTP request
     qDebug() << "wait";
         
-    QString imageMapsUrl = Game::imageMapsUrl + Game::MapAPIKey;
-    imageMapsUrl.replace("{lat}", QString::number(center->Latitude));
-    imageMapsUrl.replace("{lon}", QString::number(center->Longitude));
-    imageMapsUrl.replace("{zoom}", QString::number(tzoom + Game::imageMapsZoomOffset)); /// EFO Adjustment for MapBox
-    imageMapsUrl.replace("{res}", QString::number(Resolution));
-    QNetworkRequest req(QUrl(QString("")+imageMapsUrl));
+    QNetworkRequest req(imageryRequestUrl(center->Latitude, center->Longitude, tzoom, Resolution));
     qDebug() << "Requesting map imagery from" << req.url().host();
 
     QNetworkReply* r = mgr->get(req);

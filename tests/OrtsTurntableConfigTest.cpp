@@ -7,6 +7,7 @@
 #include <QTemporaryDir>
 #include <iostream>
 #include <cstdlib>
+#include <limits>
 
 static void require(bool ok, const char *message) {
     if(!ok) { std::cerr << message << '\n'; std::exit(1); }
@@ -27,6 +28,23 @@ int main(int argc, char **argv) {
     for(const QString &reference : {QString("Other.s"), QString("A1t42mTurntable.s.bak"),
             QString("A1t42mTurntable.s/Other.s"), QString()})
         require(!OrtsTurntableConfig::is42mShapeReference(reference), "reject unrelated reference");
+    TrackShape::SectionIdx unevenPaths[] = {
+        {2, {0.f, -0.18f, 0.f}, 0.f},
+        {2, {-4.545232f, -0.18f, 0.497784f}, 12.5f},
+        {2, {-12.638115f, -0.18f, 4.228654f}, 37.f},
+        {2, {-20.843469f, -0.18f, 18.440744f}, 83.f},
+        {2, {-3.646612f, -0.18f, 41.680963f}, 170.f}
+    };
+    require(OrtsTurntableConfig::hasRadialPaths(unevenPaths, 5, 21, -0.18),
+            "accept unequal spacing and fractional angles");
+    unevenPaths[2].rotDeg = 40.f;
+    require(!OrtsTurntableConfig::hasRadialPaths(unevenPaths, 5, 21, -0.18),
+            "reject an angle that disagrees with the path position");
+    unevenPaths[2].rotDeg = std::numeric_limits<float>::quiet_NaN();
+    require(!OrtsTurntableConfig::hasRadialPaths(unevenPaths, 5, 21, -0.18),
+            "reject non-finite angles");
+    require(!OrtsTurntableConfig::hasRadialPaths(unevenPaths, 0, 21, -0.18),
+            "reject an empty path list");
     OrtsTurntableConfig::Entry entry;
     entry.worldFile = "w-000001+000002.w"; entry.uid = 12;
     entry.shapeIndex = 24864; entry.animation = "TRACKPIECE";
@@ -38,6 +56,7 @@ int main(int argc, char **argv) {
     const QString generated = decode(output.mid(2));
     require(generated.startsWith("\r\n1\r\n") && generated.contains("ZOffset ( 21 )") &&
             generated.contains("TrackShapeIndex ( 24864 )"), "OR header and bridge data");
+    require(!generated.contains("MaxAngle"), "new entry does not infer a rotation limit");
     require(OrtsTurntableConfig::append(output, entry, duplicate, present, error) &&
             present && duplicate == output, "idempotent activation");
 

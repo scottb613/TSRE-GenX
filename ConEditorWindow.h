@@ -98,6 +98,7 @@ protected:
 private:
     void setCurrentEng(int id, int engSetId = -1);
     void fillCurrentEng(int engSetId);
+    void showCurrentEngFileIdentity();
     void saveCurrentConsist();
     void saveCurrentActivity();
     EngListWidget *eng1;
@@ -155,6 +156,7 @@ private:
     
     Consist *currentCon = NULL;
     Eng *currentEng = NULL;
+    bool showingMissingFileIdentity = false;
     Camera *conCamera;
     Camera *engCamera;
     EngLib* englib;

@@ -316,6 +316,7 @@ private:
     bool applyGradeLockToPlacedTrack(bool previousTrackValid, int previousX, int previousY,
                                      unsigned int previousUid, float previousGrade, bool &gradeAchieved);
     void showModeChange();
+    void autoAddSelectionToTDB(GameObj *obj);
     void showPlacementSuccess();
     void showPlacementGuardError();
     void rejectPlacement();

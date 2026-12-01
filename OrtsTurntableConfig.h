@@ -2,6 +2,7 @@
 #ifndef ORTSTURNTABLECONFIG_H
 #define ORTSTURNTABLECONFIG_H
 
+#include "TrackShape.h"
 #include <QByteArray>
 #include <QString>
 
@@ -9,6 +10,8 @@ namespace OrtsTurntableConfig {
 // World track filenames may be relative to GLOBAL/SHAPES and lead into a route.
 // This is only a candidate filter; the loaded animation/track profile is checked separately.
 bool is42mShapeReference(QString fileName);
+// Validate each path using its authored angle and the shared bridge geometry.
+bool hasRadialPaths(const TrackShape::SectionIdx *paths, int count, double radius, double railHeight);
 struct Entry {
     enum class Kind { Turntable, Transfer };
     Kind kind = Kind::Turntable;

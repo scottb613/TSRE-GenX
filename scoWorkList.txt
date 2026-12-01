@@ -1,6 +1,28 @@
-TSRE GenX v0.23 Feature Summary
+TSRE GenX v0.24 Feature Summary
 
-## New in v0.23
+## New in v0.24
+
+### Route editing and recovery
+
+- **WriteTDB.** Selecting track for painting or Auto Place respects WriteTDB
+  being off. Ctrl+Q and the Control Panel use the same AutoTDB toggle.
+- **Track grades.** Track Properties and Grade Helper accept and display
+  percentage grades to 0.001%, including the Grade Helper step.
+- **42 m turntables.** Detection checks authored angles against the radial
+  geometry, including unevenly spaced and fractional angles. Reactivating
+  an existing table keeps its configured rotation limit.
+- **Route-save recovery.** Recovery validates the manifest and required backups
+  before restoring files. If recovery data is missing or invalid, GenX stops
+  and reports where it retained the backups.
+
+### Maps and consists
+
+- **Google satellite imagery.** Leave the URL blank to use the built-in URL.
+  GenX sends the separately entered API key as a single query parameter.
+- **Missing consist stock.** Selecting an orange placeholder shows the original
+  file and folder names in copyable fields while keeping the chosen replacement.
+
+## Complete GenX Feature Summary Through v0.23
 
 ### Route loading and rendering
 
@@ -59,22 +81,6 @@ TSRE GenX v0.23 Feature Summary
 - The routine compile builds the application and its dependencies. Use
   -WithProbes to explicitly compile the diagnostic probes. The release
   verification builds and tests the full registered suite in MinGW and MSVC.
-
-TSRE GenX v0.23 Highlights
-
-Background workers distribute terrain texture decoding, terrain mesh preparation
-and legacy shape loading across CPU cores. A progress screen covers startup and
-uncached jumps. Nearby painted ground streams to full resolution as you move.
-Instanced trees and repeated scenery and reusable track overlay geometry reduce
-draw work. Consist previews use Open Rails texture lookup rules and display
-embedded glTF textures. F12 saves panel alignment, Enter applies transforms,
-DYNATRAX can be converted to Dynamic Track, and TERRTEX processing can be
-cancelled and resumed.
-
-## Complete GenX Feature Summary Through v0.22
-
-Established capabilities are grouped below. Fresh v0.23 verification is recorded
-separately in TEST-MATRIX-v0.23.md.
 
 ### Terrain shaping and high-definition grids
 
@@ -334,7 +340,7 @@ separately in TEST-MATRIX-v0.23.md.
   its unused OpenAL dependency were removed.
 - **Windows lanes:** matched MinGW remains the parity/package baseline;
   Visual Studio 2026/MSVC v143 provides an independent lane and the manually
-  accepted v0.22 binary package. Supported systems
+  accepted v0.23 binary package. Supported systems
   are 64-bit Windows 10 1809 or later and Windows 11.
 - **Compatibility:** MSTS/Open Rails UTF-16 and native route/terrain/object/path
   formats remain central constraints; the legacy renderer remains the parity

@@ -43,7 +43,7 @@
 //////// Version
 //////////////////////////////////
 
-QString Game::AppVersion = "v0.23";  // over-ride from main.cpp
+QString Game::AppVersion = "v0.24";  // over-ride from main.cpp
 
 
 bool Game::ServerMode = false;
@@ -283,7 +283,8 @@ float Game::sigOffset = 0;
 QStringList Game::markerFiles;
 QString Game::MapAPIKey = "";
 QString Game::mapEngine = "";
-QString Game::googleImageMapsUrl = "https://maps.googleapis.com/maps/api/staticmap?center={lat},{lon}&zoom={zoom}&size={res}x{res}&maptype=satellite&key=";
+static const QString defaultGoogleImageMapsUrl = "https://maps.googleapis.com/maps/api/staticmap?center={lat},{lon}&zoom={zoom}&size={res}x{res}&maptype=satellite&key=";
+QString Game::googleImageMapsUrl = defaultGoogleImageMapsUrl;
 QString Game::googleMapAPIKey = "";
 int Game::googleImageMapsZoomOffset = 0;
 QString Game::mapboxImageMapsUrl = "https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/{lon},{lat},{zoom}/{res}x{res}?access_token=";
@@ -387,7 +388,7 @@ void Game::configureMapProvider(){
     }
 
     if(selectedMapEngine == "google"){
-        imageMapsUrl = googleImageMapsUrl;
+        imageMapsUrl = googleImageMapsUrl.trimmed().isEmpty() ? defaultGoogleImageMapsUrl : googleImageMapsUrl;
         MapAPIKey = googleMapAPIKey;
         imageMapsZoomOffset = googleImageMapsZoomOffset;
         mapEngine = "Google";

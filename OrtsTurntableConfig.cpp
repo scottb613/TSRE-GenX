@@ -16,6 +16,23 @@ bool OrtsTurntableConfig::is42mShapeReference(QString fileName) {
     return fileName.section('/', -1).compare("A1t42mTurntable.s", Qt::CaseInsensitive) == 0;
 }
 
+bool OrtsTurntableConfig::hasRadialPaths(const TrackShape::SectionIdx *paths, int count,
+        double radius, double railHeight) {
+    if(count < 1 || paths == nullptr) return false;
+    constexpr double tolerance = 0.002;
+    constexpr double radiansPerDegree = 3.14159265358979323846 / 180.0;
+    for(int i = 0; i < count; ++i) {
+        const auto &path = paths[i];
+        if(!std::isfinite(path.rotDeg)) return false;
+        const double angle = std::remainder(double(path.rotDeg), 360.0) * radiansPerDegree;
+        if(!(std::abs(path.pos[0] + radius * std::sin(angle)) < tolerance &&
+                std::abs(path.pos[1] - railHeight) < tolerance &&
+                std::abs(path.pos[2] - radius * (1 - std::cos(angle))) < tolerance))
+            return false;
+    }
+    return true;
+}
+
 namespace {
 struct Token { QString value; qsizetype start, end; bool quoted; };
 bool tokenize(const QString &text, QVector<Token> &tokens) {

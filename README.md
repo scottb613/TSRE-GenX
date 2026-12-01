@@ -1,12 +1,34 @@
-# TSRE GenX v0.23 - Route Loading and Editor Improvements
+# TSRE GenX v0.24 - Route Editing and Recovery Fixes
 
 TSRE GenX is a 64-bit Windows route editor for Microsoft Train Simulator and
 Open Rails routes, with Qt 6/CMake, terrain and map tools, Dynamic Track,
 PolyVeg, Activity Builder and Consist Builder.
 
-> **Version v0.23.** Both supported Windows Release builds passed verification.
+> **Version v0.24.** Both supported Windows Release builds passed all 39 automated tests.
 
-## Major Updates Since v0.22
+## Major Updates Since v0.23
+
+### Route editing and recovery
+
+- **WriteTDB.** Selecting track for painting or Auto Place respects WriteTDB
+  being off. Ctrl+Q and the Control Panel use the same AutoTDB toggle.
+- **Track grades.** Track Properties and Grade Helper accept and display
+  percentage grades to 0.001%, including the Grade Helper step.
+- **42 m turntables.** Detection checks authored angles against the radial
+  geometry, including unevenly spaced and fractional angles. Reactivating
+  an existing table keeps its configured rotation limit.
+- **Route-save recovery.** Recovery validates the manifest and required backups
+  before restoring files. If recovery data is missing or invalid, GenX stops
+  and reports where it retained the backups.
+
+### Maps and consists
+
+- **Google satellite imagery.** Leave the URL blank to use the built-in URL.
+  GenX sends the separately entered API key as a single query parameter.
+- **Missing consist stock.** Selecting an orange placeholder shows the original
+  file and folder names in copyable fields while keeping the chosen replacement.
+
+## Established Features Through v0.23
 
 ### Route loading and rendering
 
@@ -66,7 +88,7 @@ PolyVeg, Activity Builder and Consist Builder.
   -WithProbes to explicitly compile the diagnostic probes. The release
   verification builds and tests the full registered suite in MinGW and MSVC.
 
-## Established Features Through v0.22
+## Earlier Terrain Production Improvements
 
 ### Route painting and native texture dimensions
 
@@ -374,10 +396,12 @@ PolyVeg, Activity Builder and Consist Builder.
 
 ## Installation
 
-The binary asset is **`tsre-scomod-v0.23.zip`** with its `.sha256` companion.
+The steps below apply to the v0.24 package.
+
+The binary asset is **`tsre-scomod-v0.24.zip`** with its `.sha256` companion.
 The binary package uses the MSVC v143 build and its matching runtime.
 
-1. Download the binary ZIP and matching checksum from the v0.23 release.
+1. Download the binary ZIP and matching checksum from the v0.24 release.
    GitHub's automatic source archives are not the runnable Windows package.
 2. Verify the ZIP against its SHA-256 companion.
 3. Extract the **complete archive** to a permanent writable location.
@@ -411,9 +435,8 @@ final upload copy and retain your editable route separately.
 
 ## Source and Documentation
 
-The **v0.23** tag identifies the source for the matching release package. `tsre-scomod-wip` remains the maintained public source branch.
-`TEST-MATRIX-v0.23.md` records build hashes, tests and manual coverage. Verify the
-binary ZIP with its matching SHA-256 companion before extraction.
+The **v0.24** tag identifies the source for the matching release package. `tsre-scomod-wip` remains the maintained public source branch.
+`TEST-MATRIX-v0.24.md` records build hashes, tests and manual coverage. Verify the binary ZIP with its matching SHA-256 companion before extraction.
 
 The package includes Pack for Distro and Static Object Copy To guides, plus
 terrain, TERRTEX, seasonal painting, PolyVeg, Water Tools,

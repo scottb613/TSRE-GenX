@@ -304,6 +304,7 @@ void GeoTools::configureMapProviderEnabled(bool enabled){
     auto loadProviderFields = [=](const QString& providerName) {
         const QString selected = providerName.toLower();
         const bool usesImagery = selected != "none";
+        url->setPlaceholderText(selected == "google" ? tr("Use the built-in Google URL") : QString());
         urlLabel->setVisible(usesImagery);
         url->setVisible(usesImagery);
         keyLabel->setVisible(usesImagery);

@@ -160,6 +160,8 @@ ConEditorWindow::ConEditorWindow()
     engInfoForm->addWidget(&eName,0,1);
     engInfoForm->addWidget(&eFileName,1,1);
     engInfoForm->addWidget(&eDirName,2,1);
+    eFileName.setReadOnly(true);
+    eDirName.setReadOnly(true);
     engInfoForm->addWidget(&eShape,3,1);
     engInfoForm->addWidget(&eType,0,3);
     engInfoForm->addWidget(&eBrakes,1,3);
@@ -727,14 +729,25 @@ void ConEditorWindow::conUnitSelected(int uid){
     if(currentCon == NULL) return;
     if(uid < 0 || uid >= currentCon->engItems.size()) return;
     currentCon->select(uid);
-    const int engId = currentCon->engItems[uid].eng;
+    const auto &item = currentCon->engItems[uid];
+    const int engId = item.eng;
     const auto engIt = englib->eng.find(engId);
     // Selecting a missing placeholder must not discard the valid replacement
     // stock already chosen in either rolling-stock list.
     if(engIt != englib->eng.end()
             && engIt->second != NULL
-            && engIt->second->loaded == 1)
+            && engIt->second->loaded == 1){
         setCurrentEng(engId);
+        return;
+    }
+
+    const QString extension = item.eot ? ".eot" : (item.type == 0 ? ".wag" : ".eng");
+    eFileName.setText(item.ename.isEmpty() ? QString() : item.ename + extension);
+    eDirName.setText(item.epath);
+    const QString description = tr("Original reference for the missing or broken consist item. The replacement selection is kept.");
+    eFileName.setToolTip(description);
+    eDirName.setToolTip(description);
+    showingMissingFileIdentity = true;
 }
 
 void ConEditorWindow::viewConList(bool show){
@@ -807,8 +820,7 @@ void ConEditorWindow::fillCurrentEng(int engSetId){
     engCamera->setPlayerRot(M_PI/2.0,0);
     
     eName.setText(currentEng->displayName);
-    eFileName.setText(currentEng->name);
-    eDirName.setText(currentEng->path.split("/").last());
+    showCurrentEngFileIdentity();
     QString ttype = currentEng->type;
     if(currentEng->engType.length() > 1)
         ttype += " ( "+currentEng->engType+" )";
@@ -981,9 +993,19 @@ void ConEditorWindow::conListSelected(int aid, int id){
 }
 
 
+void ConEditorWindow::showCurrentEngFileIdentity(){
+    eFileName.setText(currentEng ? currentEng->name : QString());
+    eDirName.setText(currentEng ? currentEng->path.section('/', -1) : QString());
+    eFileName.setToolTip(QString());
+    eDirName.setToolTip(QString());
+    showingMissingFileIdentity = false;
+}
+
 //////  EFO this is where the measurements are calculated for a consist
 
 void ConEditorWindow::refreshCurrentCon(){
+    if(showingMissingFileIdentity)
+        showCurrentEngFileIdentity();
     units->setCon(currentCon);
     conSlider->setMinimum(0);
     conSlider->setMaximum(currentCon->engItems.size());

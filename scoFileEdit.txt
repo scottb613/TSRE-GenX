@@ -4,6 +4,19 @@ Purpose
 
 This file tracks only actual code/project files touched or created during the TSRE terrain/editor improvement work. Documentation, text notes, logs, executables, release packages, settings files, and generated build outputs are intentionally omitted.
 
+v0.24 route editing and recovery fixes
+
+- RouteEditorGLWidget.cpp/.h: honor WriteTDB before automatic database additions
+  and share the AutoTDB toggle between the keyboard and Control Panel.
+- Game.cpp, GeoTools.cpp, MapDataUrlImage.cpp: Google URL fallback and key handling.
+- PropertiesTrackObj.cpp: three decimal places for percentage grades.
+- ConEditorWindow.cpp/.h: copyable original file and folder for missing stock.
+- OrtsTurntableConfig.cpp/.h and tests/OrtsTurntableConfigTest.cpp: authored radial
+  angles and rotation-limit coverage.
+- RouteSaveTransaction.cpp and tests/RouteSaveTransactionTest.cpp: validate
+  manifests and all required backups before recovery.
+- Game.cpp, TSRE5_resource.rc, root CMakeLists.txt and vcpkg.json: v0.24 identity.
+
 v0.23 freight animation texture lookup and version opening
 
 - Eng.cpp/.h, FreightAnimPath.h: shared preview/on-track freight loader; shape-

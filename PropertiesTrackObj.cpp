@@ -31,7 +31,7 @@ static int gradeHelperScaledSize(int base){
 static int gradeDisplayDecimals(int units){
     switch(units){
     case 0: return 1; // per mille: 0.1 ‰ = 0.01%
-    case 1: return 2; // percent
+    case 1: return 3; // percent
     case 2: return 2; // 1 in X
     case 3: return 3; // degrees: approximately equivalent to 0.01%
     default: return 2;
@@ -278,9 +278,9 @@ private:
             stepGradeLabel.setText("Step Per Piece (%):");
             const double maximumPercent = Game::trackElevationMaxPm / 10.0;
             targetGrade.setRange(-maximumPercent, maximumPercent);
-            targetGrade.setSingleStep(0.01);
-            stepGrade.setRange(0.01, maximumPercent);
-            stepGrade.setSingleStep(0.01);
+            targetGrade.setSingleStep(0.001);
+            stepGrade.setRange(0.001, maximumPercent);
+            stepGrade.setSingleStep(0.001);
         }
         targetGrade.setValue(percentToDisplayGrade(Game::gradeAssistTargetPercent));
         stepGrade.setValue(percentToDisplayGrade(Game::gradeAssistStepPercent));
@@ -840,7 +840,7 @@ PropertiesTrackObj::PropertiesTrackObj(){
     doubleValidator->setNotation(QDoubleValidator::StandardNotation);
     QDoubleValidator* permilleValidator = new QDoubleValidator(-1000, 1000, 1, this);
     permilleValidator->setNotation(QDoubleValidator::StandardNotation);
-    QDoubleValidator* percentValidator = new QDoubleValidator(-1000, 1000, 2, this);
+    QDoubleValidator* percentValidator = new QDoubleValidator(-1000, 1000, gradeDisplayDecimals(1), this);
     percentValidator->setNotation(QDoubleValidator::StandardNotation);
     QDoubleValidator* ratioValidator = new QDoubleValidator(-10000, 10000, 2, this);
     ratioValidator->setNotation(QDoubleValidator::StandardNotation);
