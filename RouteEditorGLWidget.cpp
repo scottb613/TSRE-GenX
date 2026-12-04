@@ -2315,6 +2315,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                     break;
                 [[fallthrough]];
             case Qt::Key_8:
+                if(!Route::allowObjectTransform(selectedObj))
+                    break;
                 Undo::PushGameObjData(selectedObj);
                 if (resizeTool && selectedObj != NULL) {
                     selectedObj->resize(moveStep, 0, 0);
@@ -2331,6 +2333,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                     break;
                 [[fallthrough]];
             case Qt::Key_2:
+                if(!Route::allowObjectTransform(selectedObj))
+                    break;
                 Undo::PushGameObjData(selectedObj);
                 if (resizeTool && selectedObj != NULL) {
                     selectedObj->resize(-moveStep, 0, 0);
@@ -2347,6 +2351,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                     break;
                 [[fallthrough]];
             case Qt::Key_4:
+                if(!Route::allowObjectTransform(selectedObj))
+                    break;
                 Undo::PushGameObjData(selectedObj);
                 if (resizeTool && selectedObj != NULL) {
                     selectedObj->resize(0, moveStep, 0);
@@ -2363,6 +2369,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                     break;
                 [[fallthrough]];
             case Qt::Key_6:
+                if(!Route::allowObjectTransform(selectedObj))
+                    break;
                 Undo::PushGameObjData(selectedObj);
                 if (resizeTool && selectedObj != NULL) {
                     selectedObj->resize(0, -moveStep, 0);
@@ -2378,6 +2386,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                 //Game::cameraFov += 1;
                 //qDebug() << Game::cameraFov;
             case Qt::Key_9:
+                if(!Route::allowObjectTransform(selectedObj))
+                    break;
                 Undo::PushGameObjData(selectedObj);
                 if (resizeTool && selectedObj != NULL) {
                     selectedObj->resize(0, 0, moveStep);
@@ -2392,6 +2402,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                 //qDebug() << Game::cameraFov;
             case Qt::Key_3:
             case Qt::Key_7:
+                if(!Route::allowObjectTransform(selectedObj))
+                    break;
                 Undo::PushGameObjData(selectedObj);
                 if (rotateTool && selectedObj != NULL) {
                     selectedObj->rotate(0, 0, -moveStep / 10);
@@ -2508,6 +2520,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                     return;
                 {
                     WorldObj *worldObj = (WorldObj*)selectedObj;
+                    if(!Route::allowObjectTransform(worldObj))
+                        break;
                     // Flipping registered track can relocate the shape away from
                     // its database geometry. Reject before changing either end or grade.
                     if(placeGuardEnabled &&
@@ -3000,16 +3014,16 @@ void RouteEditorGLWidget::mousePressEvent(QMouseEvent *event) {
                 selection = true;
             if (selectedObj != NULL) {
                 mouseLPressed = true;
-                if (translateTool) {
-                    if (selectedObj->typeObj == GameObj::worldobj) {
-                        Undo::PushGameObjData((WorldObj*) selectedObj);
-                        float tempPos[3];
-                        int tx = camera->pozT[0];
-                        int tz = camera->pozT[1];
-                        route->getPointerPosition(tempPos, tx, tz, aktPointerPos);
-                        ((WorldObj*) selectedObj)->setPosition(tx, tz, tempPos);
-                        ((WorldObj*) selectedObj)->setMartix();
-                    }
+                if (translateTool && !Route::allowObjectTransform(selectedObj)) {
+                    mouseLPressed = false;
+                } else if (translateTool && selectedObj->typeObj == GameObj::worldobj) {
+                    Undo::PushGameObjData((WorldObj*) selectedObj);
+                    float tempPos[3];
+                    int tx = camera->pozT[0];
+                    int tz = camera->pozT[1];
+                    route->getPointerPosition(tempPos, tx, tz, aktPointerPos);
+                    ((WorldObj*) selectedObj)->setPosition(tx, tz, tempPos);
+                    ((WorldObj*) selectedObj)->setMartix();
                 }
                 if(Game::deepUnderground) aktPointerPos[1] = std::max(aktPointerPos[1],Game::deepUnderground);
                 lastPointerPos[0] = aktPointerPos[0];
@@ -3127,6 +3141,10 @@ void RouteEditorGLWidget::wheelEvent(QWheelEvent *event) {
             /// Move the selected object up or down
             if (selectedObj != NULL) {
                 if (selectedObj->typeObj == GameObj::worldobj) {
+                    if(!Route::allowObjectTransform(selectedObj)) {
+                        event->accept();
+                        return;
+                    }
                     Undo::StateBeginIfNotExist();
                     Undo::PushGameObjData(selectedObj);
                     ((WorldObj*) selectedObj)->translate(0, numDegrees*moveStep, 0);
@@ -3224,6 +3242,14 @@ void RouteEditorGLWidget::mouseMoveEvent(QMouseEvent *event) {
                 lastPointerPos[2] = aktPointerPos[2];
             }
         }
+        // Cancel a blocked drag once so mouse-move events do not restart the buzzer.
+        if((toolEnabled == "selectTool" || toolEnabled == "placeTool")
+                && selectedObj != nullptr && mouseLPressed
+                && (translateTool || rotateTool
+                    || QDateTime::currentMSecsSinceEpoch() - lastMousePressTime > 200)
+                && !Route::allowObjectTransform(selectedObj))
+            mouseLPressed = false;
+
         if (toolEnabled == "selectTool") {
             if (selectedObj != NULL && mouseLPressed) {
                 if (!translateTool && !rotateTool && !resizeTool) {
@@ -3932,6 +3958,9 @@ void RouteEditorGLWidget::selectToolresetRot(){
 }
 
 void RouteEditorGLWidget::selectToolresetVert(){
+    if(selectedObj == nullptr || selectedObj->typeObj != GameObj::worldobj
+            || !Route::allowObjectTransform(selectedObj))
+        return;
 
     WorldObj* obj = (WorldObj*)selectedObj;
 
@@ -8766,19 +8795,21 @@ void RouteEditorGLWidget::selectAllTerrainPatchesOnSelectedTile(){
 }
 
 void RouteEditorGLWidget::adjustObjPositionToTerrainMenu(){
+    if(selectedObj == nullptr || selectedObj->typeObj != GameObj::worldobj
+            || !Route::allowObjectTransform(selectedObj))
+        return;
     Undo::StateBeginIfNotExist();
     Undo::PushGameObjData(selectedObj);
-    if (selectedObj != NULL)
-        if(selectedObj->typeObj == GameObj::worldobj)
-            ((WorldObj*)selectedObj)->adjustPositionToTerrain();
+    static_cast<WorldObj*>(selectedObj)->adjustPositionToTerrain();
 }
 
 void RouteEditorGLWidget::adjustObjRotationToTerrainMenu(){
+    if(selectedObj == nullptr || selectedObj->typeObj != GameObj::worldobj
+            || !Route::allowObjectTransform(selectedObj))
+        return;
     Undo::StateBeginIfNotExist();
     Undo::PushGameObjData(selectedObj);
-    if (selectedObj != NULL)
-        if(selectedObj->typeObj == GameObj::worldobj)
-            ((WorldObj*)selectedObj)->adjustRotationToTerrain();
+    static_cast<WorldObj*>(selectedObj)->adjustRotationToTerrain();
 }
 
 void RouteEditorGLWidget::pickObjForPlacement(){
@@ -9053,7 +9084,8 @@ void RouteEditorGLWidget::tangentMath(){
 }
 
 void RouteEditorGLWidget::TangentApplyRot(){
-    if(selectedObj->typeObj != GameObj::worldobj)
+    if(selectedObj == nullptr || selectedObj->typeObj != GameObj::worldobj
+            || !Route::allowObjectTransform(selectedObj))
         return;
     QClipboard *clipboard = QApplication::clipboard();
     QStringList args = clipboard->text().split(" ");

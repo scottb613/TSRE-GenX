@@ -18,6 +18,7 @@
 #include "TDB.h"
 #include "Game.h"
 #include "GuiFunct.h"
+#include <algorithm>
 #include "Route.h"
 #include "GroupObj.h"
 #include "Terrain.h"
@@ -91,6 +92,22 @@ void Undo::UndoLast(){
     if((state->trackDB != nullptr || state->roadDB != nullptr)
             && !GuiFunct::requireTrackDbWrite())
         return;
+
+    if(!Game::writeTDB) {
+        for(const UndoState::WorldObjInfo* entry : state->objData) {
+            if(entry == nullptr || entry->obj == nullptr || entry->data == nullptr
+                    || entry->action != "data")
+                continue;
+            const WorldObj* current = entry->obj;
+            const WorldObj* previous = entry->data;
+            if((current->x != previous->x || current->y != previous->y
+                    || !std::equal(current->position, current->position + 3, previous->position)
+                    || !std::equal(current->qDirection, current->qDirection + 4, previous->qDirection))
+                    && (!Route::allowObjectTransform(entry->obj)
+                        || !Route::allowObjectTransform(entry->data)))
+                return;
+        }
+    }
 
     qDebug() << "undo";
     

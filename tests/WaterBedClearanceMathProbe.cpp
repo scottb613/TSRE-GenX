@@ -4,7 +4,7 @@
 // Part of the TSRE GenX route-editor application.
 // Licensed under GNU GPL v3 or later. See LICENSE.md.
 
-#include "../TSREvcWIP/WaterBedClearanceMath.h"
+#include "../WaterBedClearanceMath.h"
 
 #include <cassert>
 #include <cmath>

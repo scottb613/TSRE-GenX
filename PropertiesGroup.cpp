@@ -12,6 +12,7 @@
 #include "GroupObj.h"
 #include "ParserX.h"
 #include "Game.h"
+#include "Route.h"
 #include "RandomTransformWorldObjDialog.h"
 
 PropertiesGroup::PropertiesGroup() {
@@ -306,6 +307,8 @@ void PropertiesGroup::chIndividualRotationEdited(int val){
 }
 
 void PropertiesGroup::editPositionYEnabled(QString val){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     GroupObj *gobj = (GroupObj*)worldObj;

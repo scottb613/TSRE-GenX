@@ -12,6 +12,7 @@
 #include "SignalWindow.h"
 #include "SignalObj.h"
 #include "Game.h"
+#include "Route.h"
 #include "TDB.h"
 #include "SigCfg.h"
 #include "SignalShape.h"
@@ -526,6 +527,8 @@ void PropertiesSignal::customDetailLevelEdited(QString val){
 
 
 void PropertiesSignal::editPositionEnabled(QString val){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     SignalObj* signalObj = (SignalObj*) worldObj;

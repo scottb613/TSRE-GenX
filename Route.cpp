@@ -3562,6 +3562,14 @@ bool Route::objectRequiresTrackDbWrite(WorldObj* obj) const {
             || (roadDB && roadDB->ifTrackExist(obj->x, obj->y, obj->UiD)));
 }
 
+bool Route::allowObjectTransform(GameObj* obj) {
+    if(Game::writeTDB || obj == nullptr || obj->typeObj != GameObj::worldobj
+            || Game::currentRoute == nullptr)
+        return true;
+    return !Game::currentRoute->objectRequiresTrackDbWrite(static_cast<WorldObj*>(obj))
+        || GuiFunct::requireTrackDbWrite();
+}
+
 void Route::deleteObj(WorldObj* obj) {
     if(!Game::writeTDB && objectRequiresTrackDbWrite(obj)
             && !GuiFunct::requireTrackDbWrite())

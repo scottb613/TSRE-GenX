@@ -1499,6 +1499,8 @@ void PropertiesTrackObj::refreshGradeHelperUi(){
 }
 
 void PropertiesTrackObj::elevPromEnabled(QString val){
+    if(!Route::allowObjectTransform(trackObj))
+        return;
     if(trackObj == NULL){
         return;
     }
@@ -1544,6 +1546,8 @@ void PropertiesTrackObj::elevStepEnabled(QString val){
 }
 
 void PropertiesTrackObj::elev1inXmEnabled(QString val){
+    if(!Route::allowObjectTransform(trackObj))
+        return;
     if(trackObj == NULL){
         return;
     }
@@ -1574,6 +1578,8 @@ void PropertiesTrackObj::elev1inXmEnabled(QString val){
 }
 
 void PropertiesTrackObj::elevProgEnabled(QString val){
+    if(!Route::allowObjectTransform(trackObj))
+        return;
     if(trackObj == NULL){
          return;
     }
@@ -1605,6 +1611,8 @@ void PropertiesTrackObj::elevProgEnabled(QString val){
 }
  
 void PropertiesTrackObj::elevPropEnabled(QString val){
+    if(!Route::allowObjectTransform(trackObj))
+        return;
     if(trackObj == NULL){
         return;
     }

@@ -118,6 +118,7 @@ public:
     void reloadTile(int x, int z);
     void reloadLoadedWorldObjects();
     bool objectRequiresTrackDbWrite(WorldObj* obj) const;
+    static bool allowObjectTransform(GameObj* obj);
     void deleteObj(WorldObj* obj);
     int removeAllInteractives(bool gui = true);
     void removeDynaTrax(QWidget *parent);

@@ -16,6 +16,7 @@
 #include "Undo.h"
 #include "GuiFunct.h"
 #include "Game.h"
+#include "Route.h"
 
 QString PropertiesAbstract::ElevTypeName = "Percent %";
 
@@ -66,6 +67,8 @@ void PropertiesAbstract::copyFileNameEnabled(){
 }
 
 void PropertiesAbstract::resetRotEnabled(){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     worldObj->setNewQdirection();
@@ -113,6 +116,8 @@ void PropertiesAbstract::copyPREnabled(){
 }
 
 void PropertiesAbstract::rotYEnabled(){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     
@@ -123,6 +128,8 @@ void PropertiesAbstract::rotYEnabled(){
 }
 
 void PropertiesAbstract::pasteREnabled(){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     QClipboard *clipboard = QApplication::clipboard();
@@ -144,6 +151,8 @@ void PropertiesAbstract::pasteREnabled(){
 
 /// EFO where to add tile to copy paste rot -- append to position 3/4
 void PropertiesAbstract::pastePEnabled(){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     QClipboard *clipboard = QApplication::clipboard();
@@ -170,6 +179,8 @@ void PropertiesAbstract::pastePEnabled(){
 
 /// EFO where to add tile to copy paste rot -- append to position 3/4
 void PropertiesAbstract::pastePREnabled(){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     QClipboard *clipboard = QApplication::clipboard();
@@ -207,6 +218,8 @@ void PropertiesAbstract::pastePREnabled(){
 }
 
 void PropertiesAbstract::transformEnabled(){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(transformButton == NULL)
         return;
 
@@ -253,7 +266,7 @@ void PropertiesAbstract::transformWindowClosed(){
     WorldObj *target = transformTarget;
     transformTarget = NULL;
     if(transformWindow == NULL || !transformWindow->isOk
-    || target == NULL || worldObj != target)
+    || target == NULL || worldObj != target || !Route::allowObjectTransform(target))
         return;
 
         Undo::SinglePushWorldObjData(worldObj);
@@ -281,6 +294,8 @@ void PropertiesAbstract::transformWindowClosed(){
 }
 
 void PropertiesAbstract::rtransformEnabled(){
+    if(!Route::allowObjectTransform(worldObj))
+        return;
     if(worldObj == NULL)
         return;
     RandomTransformWorldObjDialog transformWindow;
