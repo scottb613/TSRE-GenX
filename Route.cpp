@@ -286,7 +286,7 @@ void Route::load(){
         preloadWFiles(Game::gui);
     }
     
-    if((Game::UnsafeMode) && (Game::routeRebuildTDB)){
+    if(Game::writeTDB && Game::UnsafeMode && Game::routeRebuildTDB){
         TDB::saveEmpty(true);  /// true = road
         TDB::saveEmpty(false);  /// false = track
         qDebug() << "TDB/RDB backed up";
@@ -346,7 +346,7 @@ void Route::load(){
         confirmMerge();
     }
     
-    if((Game::UnsafeMode) && (Game::routeRebuildTDB)){
+    if(Game::writeTDB && Game::UnsafeMode && Game::routeRebuildTDB){
         RebuildTDB();
     }
     loadTiming.mark("sky/merge/rebuild");
@@ -469,6 +469,8 @@ void Route::setAsCurrentGameRoute(){
 }
 
 void Route::mergeRoute(QString route2Name, float offsetX, float offsetY, float offsetZ){
+    if(!Game::writeTDB)
+        return;
     QProgressDialog *progress = NULL;
     bool gui = true;
     
@@ -2088,11 +2090,13 @@ WorldObj* Route::placeObject(int x, int z, float* p, float* q, float elev) {
 WorldObj* Route::placeObject(int x, int z, float* p, float* q, float elev, Ref::RefItem* r) {
     if(r == NULL) 
         return NULL;
+    const int itemTrackType = WorldObj::isTrackObj(r->type);
+    if(itemTrackType != 0 && !Game::writeTDB)
+        return nullptr;
+
     Game::check_coords(x, z, p);
     // if(Game::debugOutput)  qDebug() << __FILE__ << " " << __LINE__ << ":";
-    // pozycja wzgledem TDB:
-    int itemTrackType = WorldObj::isTrackObj(r->type);
-    
+
     if(itemTrackType != 0){
         Undo::PushTrackDB(trackDB, false);
         Undo::PushTrackDB(roadDB, true);
@@ -2321,6 +2325,8 @@ float* Route::getPointerPosition(float* out, int &x, int &z, float* pos){
 }
 
 void Route::dragWorldObject(WorldObj* obj, int x, int z, float* pos){
+    if(obj == nullptr || (!Game::writeTDB && objectRequiresTrackDbWrite(obj)))
+        return;
     if(obj->typeObj != WorldObj::worldobj)
         return;
     
@@ -2445,6 +2451,8 @@ TRitem *Route::getTrackItem(int TID, int UID){
 }
 
 void Route::deleteTrackItem(TRitem * item){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(item == NULL)
         return;
     unsigned int TID = item->tdbId;
@@ -2543,6 +2551,8 @@ Tile * Route::requestTile(int x, int z, bool allowNew){
 }
 
 void Route::linkSignal(int x, int z, float* p, WorldObj* obj){
+    if(!Game::writeTDB)
+        return;
     if(obj == NULL)
         return;
     if(obj->typeObj != WorldObj::worldobj)
@@ -2884,6 +2894,8 @@ void Route::replaceWorldObjPointer(WorldObj* o, WorldObj* n){
 }
 
 void Route::addToTDB(WorldObj* obj) {
+    if(!Game::writeTDB)
+        return;
     //qDebug() << "1971";
     if(obj == NULL) return;
     if(obj->typeObj != WorldObj::worldobj)
@@ -2979,6 +2991,8 @@ void Route::setTDB(TDB* tdb, bool road){
 }
 
 void Route::toggleToTDB(WorldObj* obj) {
+    if(!Game::writeTDB)
+        return;
     if(obj == NULL) return;
     if(obj->typeObj != WorldObj::worldobj)
         return;
@@ -3003,6 +3017,8 @@ void Route::toggleToTDB(WorldObj* obj) {
 }
 
 void Route::addToTDBIfNotExist(WorldObj* obj) {
+    if(!Game::writeTDB)
+        return;
     //qDebug() << "A2TDB 2086";
     if(obj == NULL) return;
     //qDebug() << "A2TDB 2088";
@@ -3428,6 +3444,8 @@ void Route::newPositionTDB(WorldObj* obj) {
 }
 
 void Route::moveWorldObjToTile(int x, int z, WorldObj* obj){
+    if(!Game::writeTDB && objectRequiresTrackDbWrite(obj))
+        return;
     if(obj == NULL)
         return;
     if(obj->typeObj != WorldObj::worldobj)
@@ -3468,6 +3486,8 @@ void Route::moveWorldObjToTile(int x, int z, WorldObj* obj){
 }
 
 void Route::deleteTDBTree(WorldObj* obj){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     Undo::StateBegin();
     Undo::PushTrackDB(this->trackDB, false);
     Undo::PushTrackDB(this->roadDB, true);
@@ -3479,6 +3499,8 @@ void Route::deleteTDBTree(WorldObj* obj){
 }
 
 void Route::fixTDBVectorElevation(WorldObj* obj){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     Undo::StateBegin();
     Undo::PushTrackDB(this->trackDB, false);
     Undo::PushTrackDB(this->roadDB, true);
@@ -3491,6 +3513,8 @@ void Route::fixTDBVectorElevation(WorldObj* obj){
 }
 
 void Route::deleteTDBVector(WorldObj* obj){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     Undo::StateBegin();
     Undo::PushTrackDB(this->trackDB, false);
     Undo::PushTrackDB(this->roadDB, true);
@@ -3520,7 +3544,28 @@ void Route::undoPlaceObj(int x, int y, int UiD){
     }
 }
 
+bool Route::objectRequiresTrackDbWrite(WorldObj* obj) const {
+    if(obj == nullptr || obj->typeObj != WorldObj::worldobj)
+        return false;
+    if(obj->typeID == WorldObj::groupobject) {
+        for(WorldObj* member : static_cast<GroupObj*>(obj)->objects) {
+            if(objectRequiresTrackDbWrite(member))
+                return true;
+        }
+        return false;
+    }
+    if(obj->isTrackItem())
+        return true;
+    return (obj->typeID == WorldObj::trackobj || obj->typeID == WorldObj::dyntrack
+            || obj->typeID == WorldObj::ruler)
+        && ((trackDB && trackDB->ifTrackExist(obj->x, obj->y, obj->UiD))
+            || (roadDB && roadDB->ifTrackExist(obj->x, obj->y, obj->UiD)));
+}
+
 void Route::deleteObj(WorldObj* obj) {
+    if(!Game::writeTDB && objectRequiresTrackDbWrite(obj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(obj == NULL)
         return;
     if(obj->typeObj != WorldObj::worldobj)
@@ -3564,6 +3609,8 @@ void Route::deleteObj(WorldObj* obj) {
 }
 
 int Route::removeAllInteractives(bool gui) {
+    if(!GuiFunct::requireTrackDbWrite())
+        return 0;
     // A route-wide cleanup must not depend on which tiles happen to be visible.
     // preloadWFiles creates and loads every world tile that is not already in
     // the route tile map.
@@ -3727,6 +3774,8 @@ int Route::deleteAllInstances(WorldObj *selected, bool gui) {
 }
 
 void Route::removeTrackFromTDB(WorldObj* obj) {
+    if(!Game::writeTDB)
+        return;
     if(obj == NULL || obj->typeObj != WorldObj::worldobj)
         return;
     bool ok = false;
@@ -3773,6 +3822,12 @@ void Route::getUnsavedTrackInfo(QVector<QString> &items){
         items.push_back(tr("[TSECTION] Route track sections"));
 }
 
+bool Route::hasUnsavedTrackData() {
+    QVector<QString> items;
+    getUnsavedTrackInfo(items);
+    return !items.isEmpty();
+}
+
 void Route::getUnsavedInfo(QVector<QString> &items){
     if (!Game::writeEnabled) return;
     
@@ -3809,16 +3864,12 @@ void Route::getUnsavedInfo(QVector<QString> &items){
 void Route::save() {
     lastSaveResult = false;
     if (!Game::writeEnabled) return;
-    if(!Game::writeTDB){
-        QVector<QString> unsavedTrack;
-        getUnsavedTrackInfo(unsavedTrack);
-        if(!unsavedTrack.isEmpty()){
-            emit sendMsg("saveError");
-            if(Game::gui)
-                GuiFunct::showEditorStopped(nullptr, tr("Route Save Failed"),
-                    tr("Track database writing is disabled and the route has unsaved track or road data. Enable database writing before saving."));
-            return;
-        }
+    if(!Game::writeTDB && hasUnsavedTrackData()){
+        emit sendMsg("saveError");
+        if(Game::gui)
+            GuiFunct::showEditorStopped(nullptr, tr("Route Save Failed"),
+                tr("Track database writing is disabled and the route has unsaved track or road data. Enable database writing before saving."));
+        return;
     }
     qDebug() << __FILE__ << " " << __LINE__ << ":" << "save";
     int worldCount = 0, worldDone = 0;
@@ -4032,6 +4083,9 @@ void Route::nextDefaultEnd(){
 }
 
 void Route::flipObject(WorldObj *obj){
+    if(!Game::writeTDB && objectRequiresTrackDbWrite(obj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(obj == NULL)
         return;
     if(obj->typeObj != WorldObj::worldobj)
@@ -4063,7 +4117,7 @@ void Route::paintHeightMap(Brush* brush, int x, int z, float* p){
 }
 
 void Route::createNew() {
-    if (!Game::writeEnabled) return;
+    if(!Game::writeEnabled || !Game::writeTDB) return;
 
     QString path;
 
@@ -4319,6 +4373,8 @@ void Route::collectHealthReportData(QStringList &usedObjects,
 
 
 void Route::confirmMerge() {
+    if(!Game::writeTDB)
+        return;
 
     RouteMergeDialog dialog;
     int result = dialog.exec(); // Shows the dialog, waits for user interaction
@@ -4349,6 +4405,8 @@ void Route::confirmMerge() {
 
 /// EFO hail mary, stealing from ToggleToTDB and making it do both a delete and an add
 void Route::RebuildTDB(){
+    if(!Game::writeTDB)
+        return;
     QProgressDialog *progress = NULL;
     bool gui = true;
     int maxuid = 0;

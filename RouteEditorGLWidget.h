@@ -99,7 +99,7 @@ public slots:
     void userPanelToggleSound();
     void userModeChangeSound();
     void userErrorSound();
-    void userJumpSound();
+    void userJumpPressSound();
     void setPaintBrush(Brush* brush);
     void jumpTo(PreciseTileCoordinate*);
     void jumpTo(float *posT, float *pos);
@@ -270,7 +270,7 @@ protected:
     void initializeGL() Q_DECL_OVERRIDE;
     void paintGL() Q_DECL_OVERRIDE;
     void paintGL2();
-    QMetaObject::Connection jumpChirpConnection;
+    bool jumpChirpPending = false;
     void renderShadowMaps();
     void handleSelection();
     void resizeGL(int width, int height) Q_DECL_OVERRIDE;
@@ -316,6 +316,7 @@ private:
     bool applyGradeLockToPlacedTrack(bool previousTrackValid, int previousX, int previousY,
                                      unsigned int previousUid, float previousGrade, bool &gradeAchieved);
     void showModeChange();
+    void updateTdbStatus();
     void autoAddSelectionToTDB(GameObj *obj);
     void showPlacementSuccess();
     void showPlacementGuardError();

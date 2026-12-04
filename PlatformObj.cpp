@@ -109,6 +109,8 @@ void PlatformObj::set(QString sh, FileBuffer* data) {
 }
 
 void PlatformObj::setPosition(int x, int z, float* p){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     if(this->typeID == this->carspawner)
         tdb = Game::roadDB;
@@ -149,6 +151,8 @@ void PlatformObj::setPosition(int x, int z, float* p){
 }
 
 void PlatformObj::translate(float px, float py, float pz){
+    if(!Game::writeTDB)
+        return;
     if(pz == 0) 
         return;
     TDB* tdb = Game::trackDB;
@@ -200,6 +204,8 @@ bool PlatformObj::isTrackItem(){
 }
 
 void PlatformObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     int trNodeId = tpos[0];
@@ -224,6 +230,8 @@ void PlatformObj::initTrItems(float* tpos){
 }
 
 void PlatformObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
     
@@ -307,6 +315,8 @@ int PlatformObj::getPlatformNumPassengersWaiting(){
     return trit->platformNumPassengersWaiting;
 }
 void PlatformObj::setStationName(QString name){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     int id = this->trItemId[1];
     TRitem* trit = tdb->trackItems[id];
@@ -319,6 +329,8 @@ void PlatformObj::setStationName(QString name){
     setModified();
 }
 void PlatformObj::setPlatformName(QString name){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     int id = this->trItemId[1];
     TRitem* trit = tdb->trackItems[id];
@@ -331,6 +343,8 @@ void PlatformObj::setPlatformName(QString name){
     setModified();
 }
 void PlatformObj::setPlatformMinWaitingTime(int val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     int id = this->trItemId[1];
     TRitem* trit = tdb->trackItems[id];
@@ -343,6 +357,8 @@ void PlatformObj::setPlatformMinWaitingTime(int val){
     setModified();
 }
 void PlatformObj::setPlatformNumPassengersWaiting(int val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     int id = this->trItemId[1];
     TRitem* trit = tdb->trackItems[id];
@@ -380,6 +396,8 @@ bool PlatformObj::getDisabled(){
     return ((trit->platformTrItemData[0] & 1) == 1);
 }
 void PlatformObj::setSideLeft(bool val){
+    if(!Game::writeTDB)
+        return;
     if(val)
         this->platformData = this->platformData | 2;
     else 
@@ -390,6 +408,8 @@ void PlatformObj::setSideLeft(bool val){
 }
 
 void PlatformObj::setSideRight(bool val){
+    if(!Game::writeTDB)
+        return;
     if(val)
         this->platformData = this->platformData | 4;
     else 
@@ -400,6 +420,8 @@ void PlatformObj::setSideRight(bool val){
 }
 
 void PlatformObj::setDisabled(bool val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     int id = this->trItemId[1];
     TRitem* trit = tdb->trackItems[id];

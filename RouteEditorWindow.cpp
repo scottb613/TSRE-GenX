@@ -1129,8 +1129,8 @@ RouteEditorWindow::RouteEditorWindow() {
     
     QObject::connect(statusWindow, SIGNAL(jumpTo(PreciseTileCoordinate*)),
                       glWidget, SLOT(jumpTo(PreciseTileCoordinate*)));
-    QObject::connect(statusWindow, SIGNAL(jumpSoundRequested()),
-                      glWidget, SLOT(userJumpSound()));
+    QObject::connect(statusWindow, SIGNAL(jumpPressSoundRequested()),
+                      glWidget, SLOT(userJumpPressSound()));
     QObject::connect(statusWindow, SIGNAL(requestMainFocus()),
                       glWidget, SLOT(focusEditor()));
 

@@ -506,7 +506,7 @@ void StatusWindow::resizeButtonAction(){
 }
 
 void StatusWindow::autoTdbButtonAction(){
-    emit statusCommand("autotdb");
+    emit statusCommand("tdbmode");
 }
 
 void StatusWindow::stickTerrainButtonAction(){
@@ -554,7 +554,19 @@ void StatusWindow::recStatus(QString statName, QString statVal ){
     // These get emitted from REGLW triggers and update here
     if(statName.contains("guarderror")) { guardErrorActive = true; status12.setText("ERROR"); status12.setStyleSheet(statR); guardErrorTimer.start(3000); return; }
     if(statName.contains("camera"))    { statVal.replace("Camera Unlocked", "Camera: FREE"); statVal.replace("Camera Locked", "Camera: LOCK"); statVal.replace("Camera FREE", "Camera: FREE"); statVal.replace("Camera LOCK", "Camera: LOCK"); status0.setText(statVal); if(statVal.endsWith("LOCK")) status0.setStyleSheet(statY); else status0.setStyleSheet(statS);  }
-    if(statName.contains("autotdb"))   { status1.setText(statVal); if(statVal.endsWith("ON")) status1.setStyleSheet(statS); else status1.setStyleSheet(statY);  }
+    if(statName == "autotdb") {
+        status1.setText(statVal);
+        if(statVal == "WriteTDB: OFF") {
+            status1.setStyleSheet(statR);
+            status1.setToolTip(tr("Database saves and automatic track additions are off. Click to enable both on a writable local route."));
+        } else if(statVal == "AutoTDB: ON") {
+            status1.setStyleSheet(statS);
+            status1.setToolTip(tr("Database saves and automatic track additions are on. Click to turn off automatic additions."));
+        } else {
+            status1.setStyleSheet(statY);
+            status1.setToolTip(tr("Database saves are on. Click to disable writes on a writable local route. Ctrl+Q restores automatic additions."));
+        }
+    }
     if(statName.contains("brush"))     { status2.setText(statVal); if(statVal.endsWith("+")) status2.setStyleSheet(statG); else if(statVal.endsWith("-")) status2.setStyleSheet(statY); else status2.setStyleSheet(statS); }
     if(statName.contains("resize"))    { status3.setText(statVal); if(statVal.endsWith("ON")) status3.setStyleSheet(statY); else status3.setStyleSheet(statS);  }
     if(statName.contains("select"))    { status4.setText(statVal); if(statVal.endsWith("ON")) status4.setStyleSheet(statG); else status4.setStyleSheet(statS);  }
@@ -636,7 +648,7 @@ void StatusWindow::jumpTileSelected(){
     }
 
     if(jumped){
-        emit jumpSoundRequested();
+        emit jumpPressSoundRequested();
         emit requestMainFocus();
     }
 }

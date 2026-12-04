@@ -162,6 +162,8 @@ bool PropertiesPlatform::support(GameObj* obj){
 }
 
 void PropertiesPlatform::leftSideEnabled(int state){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
@@ -173,6 +175,8 @@ void PropertiesPlatform::leftSideEnabled(int state){
     Undo::StateEnd();
 }
 void PropertiesPlatform::rightSideEnabled(int state){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
@@ -184,6 +188,8 @@ void PropertiesPlatform::rightSideEnabled(int state){
     Undo::StateEnd();
 }
 void PropertiesPlatform:: disablePlatformEnabled(int state){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
@@ -195,6 +201,8 @@ void PropertiesPlatform:: disablePlatformEnabled(int state){
     Undo::StateEnd();
 }
 void PropertiesPlatform::nameStationEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
@@ -203,6 +211,8 @@ void PropertiesPlatform::nameStationEnabled(QString val){
     Undo::StateEnd();
 }
 void PropertiesPlatform::namePlatformEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
@@ -211,6 +221,8 @@ void PropertiesPlatform::namePlatformEnabled(QString val){
     Undo::StateEnd();
 }
 void PropertiesPlatform::waitMinEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     int min = this->waitMin.text().toInt(0,10);
     int sec = this->waitSec.text().toInt(0,10);
@@ -221,6 +233,8 @@ void PropertiesPlatform::waitMinEnabled(QString val){
     Undo::StateEnd();
 }
 void PropertiesPlatform::waitSecEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     int min = this->waitMin.text().toInt(0,10);
     int sec = this->waitSec.text().toInt(0,10);
@@ -231,6 +245,8 @@ void PropertiesPlatform::waitSecEnabled(QString val){
     Undo::StateEnd();
 }
 void PropertiesPlatform::waitPasEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);

@@ -2606,13 +2606,13 @@ void TDB::fillTrackAngles(int x, int z, int UiD, QMap<int, float>& angles){
         }
 }
 
-bool TDB::ifTrackExist(int x, int y, int UiD){
+bool TDB::ifTrackExist(int x, int y, int UiD) const{
     y = -y;
     //qDebug() << "is Track? " << x << " " << y << " " << UiD; 
     
-    TRnode *n;
     for (int i = 1; i <= iTRnodes; i++) {
-            n = trackNodes[i];
+            const auto entry = trackNodes.find(i);
+            const TRnode *n = entry == trackNodes.end() ? nullptr : entry->second;
             if (n == NULL) continue;
             if (n ->typ == -1) continue;
             if (n->typ == 1) {
@@ -4463,7 +4463,9 @@ int TDB::findBiggest() {
         return 1;
     }
 
-void TDB::saveEmpty(bool road) {    
+void TDB::saveEmpty(bool road) {
+    if(!Game::writeEnabled || !Game::writeTDB)
+        return;
     QString sh;
     QString path; 
     QString bkpath;
@@ -4993,7 +4995,7 @@ void TDB::checkDatabase(){
                         "Interactive item is not placed on any track. Should it be removed?");
                 e->setObject((GameObj*)trackItems[i]);
                 ErrorMessagesLib::PushErrorMessage(e);
-                if(Game::autoFix){
+                if(Game::writeTDB && Game::autoFix){
                     e->type = ErrorMessage::Type_AutoFix;
                     e->action += "\nAutoFix: Item removed by TSRE.";
                     this->deleteTrItem(i);
@@ -5006,7 +5008,7 @@ void TDB::checkDatabase(){
                         "Interactive item is placed on more than one track.\nMay cause fatal errors and Open Rails crash. ");
                 e->setObject((GameObj*)trackItems[i]);
                 ErrorMessagesLib::PushErrorMessage(e);
-                if(Game::autoFix){
+                if(Game::writeTDB && Game::autoFix){
                     e->type = ErrorMessage::Type_AutoFix;
                     e->action += "\nAutoFix: Item removed by TSRE.";
                     this->deleteTrItem(i);
@@ -5025,7 +5027,7 @@ void TDB::checkDatabase(){
                             "Item is placed on a track but at incorrect position. Should it be removed?");
                     e->setObject((GameObj*)trackItems[i]);
                     ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Item removed by TSRE.";
                         this->deleteTrItem(i);
@@ -5048,7 +5050,7 @@ void TDB::checkDatabase(){
                     if(isPosition)
                         e->setLocationXYZ(drawPosition[5], drawPosition[6], drawPosition[0], drawPosition[1], drawPosition[2]);
                     ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Broken Signal Link removed by TSRE.";
                         trackItems[i]->trSignalDirs = 0;
@@ -5067,7 +5069,7 @@ void TDB::checkDatabase(){
                     if(isPosition)
                         e->setLocationXYZ(drawPosition[5], drawPosition[6], drawPosition[0], drawPosition[1], drawPosition[2]);
                     ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Broken Signal Link removed by TSRE.";
                         trackItems[i]->trSignalDirs = 0;
@@ -5090,7 +5092,7 @@ void TDB::checkDatabase(){
                     if(isPosition)
                         e->setLocationXYZ(drawPosition[5], drawPosition[6], drawPosition[0], drawPosition[1], drawPosition[2]);
                     ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Item removed by TSRE.";
                         this->deleteTrItem(i);
@@ -5107,7 +5109,7 @@ void TDB::checkDatabase(){
                         if(isPosition)
                             e->setLocationXYZ(drawPosition[5], drawPosition[6], drawPosition[0], drawPosition[1], drawPosition[2]);
                         ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Item removed by TSRE.";
                         this->deleteTrItem(i);
@@ -5124,7 +5126,7 @@ void TDB::checkDatabase(){
                         if(isPosition)
                             e->setLocationXYZ(drawPosition[5], drawPosition[6], drawPosition[0], drawPosition[1], drawPosition[2]);
                         ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Item removed by TSRE.";
                         this->deleteTrItem(i);
@@ -5156,7 +5158,7 @@ void TDB::checkDatabase(){
                     if(isPosition)
                         e->setLocationXYZ(drawPosition[5], drawPosition[6], drawPosition[0], drawPosition[1], drawPosition[2]);
                     ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Item removed by TSRE.";
                         this->deleteTrItem(i);
@@ -5177,7 +5179,7 @@ void TDB::checkDatabase(){
                     if(isPosition)
                         e->setLocationXYZ(drawPosition[5], drawPosition[6], drawPosition[0], drawPosition[1], drawPosition[2]);
                     ErrorMessagesLib::PushErrorMessage(e);
-                    if(Game::autoFix){
+                    if(Game::writeTDB && Game::autoFix){
                         e->type = ErrorMessage::Type_AutoFix;
                         e->action += "\nAutoFix: Item removed by TSRE.";
                         this->deleteTrItem(i);

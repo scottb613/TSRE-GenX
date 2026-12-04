@@ -136,6 +136,8 @@ ErrorMessage* LevelCrObj::checkForErrors(){
 }
 
 void LevelCrObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
     
@@ -153,6 +155,8 @@ void LevelCrObj::deleteTrItems(){
 }
 
 void LevelCrObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     
@@ -448,6 +452,8 @@ bool LevelCrObj::select(int value){
 }
 
 void LevelCrObj::deleteSelectedTrItem(){
+    if(!Game::writeTDB)
+        return;
     if(selectionValue < 1)
         return;
     if(selectionValue > trItemIdCount/4)
@@ -618,6 +624,8 @@ bool LevelCrObj::isSilentMstsHaxEnabled(){
 }
 
 void LevelCrObj::translate(float px, float py, float pz){
+    if(!Game::writeTDB)
+        return;
     if(this->selectionValue == 0){
         return WorldObj::translate(px, py, pz);
     }

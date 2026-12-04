@@ -156,6 +156,8 @@ void PropertiesCarspawner::carspawnListSelected(QString val){
 }
 
 void PropertiesCarspawner::bExpandEnabled(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(cobj == NULL)
         return;
     Undo::SinglePushWorldObjData(worldObj);

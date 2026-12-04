@@ -374,6 +374,8 @@ void PropertiesLevelCr::chSilentHaxEnabled(int val){
 }
 
 void PropertiesLevelCr::bDeleteSelectedEnabled(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(lobj == NULL){
         return;
     }

@@ -1,6 +1,23 @@
-TSRE GenX v0.24 Feature Summary
+TSRE GenX v0.25 Feature Summary
 
-## New in v0.24
+## New in v0.25
+
+### Route editing and recovery
+
+- **Track and road database protection.** Write TDB off blocks changes to the
+  track and road databases, including database-backed interactives. Blocked
+  commands play the editor error buzzer when sounds are enabled.
+- **Manual track editing.** With Write TDB on and AutoTDB off, press Z to add
+  or remove selected track or road. The F7 Control Panel cycles the database
+  modes and prevents disabling writes while database edits are pending.
+- **Open Rails turntables.** Setup suggests dimensions for more turntable
+  shapes and lets you review the pivot, diameter and optional rotation limit.
+
+### Editor feedback
+
+- **Route jumps.** The completion chirp plays after the first destination frame.
+
+## Complete GenX Feature Summary Through v0.24
 
 ### Route editing and recovery
 
@@ -22,7 +39,7 @@ TSRE GenX v0.24 Feature Summary
 - **Missing consist stock.** Selecting an orange placeholder shows the original
   file and folder names in copyable fields while keeping the chosen replacement.
 
-## Complete GenX Feature Summary Through v0.23
+
 
 ### Route loading and rendering
 

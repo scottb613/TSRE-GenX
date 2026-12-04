@@ -12,6 +12,7 @@
 #include "RulerObj.h"
 #include "Undo.h"
 #include "Game.h"
+#include "GuiFunct.h"
 #include "ProceduralShape.h"
 #include "ShapeTemplates.h"
 
@@ -275,6 +276,8 @@ void PropertiesRuler::checkboxDrawPointsEdited(int val){
 }
 
 void PropertiesRuler::createRoadPathsEdited(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(worldObj == NULL)
         return;
     RulerObj* robj = (RulerObj*)worldObj;
@@ -291,6 +294,8 @@ void PropertiesRuler::addShapeEdited(){
 }
 
 void PropertiesRuler::removeRoadPathsEdited(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(worldObj == NULL)
         return;
     RulerObj* robj = (RulerObj*)worldObj;

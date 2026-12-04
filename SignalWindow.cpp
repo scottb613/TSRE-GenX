@@ -133,6 +133,8 @@ void SignalWindow::popupPinClicked(){
 }
 
 void SignalWindow::chSubEnabled(int i) {
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if (sobj == NULL)
         return;
 
@@ -148,6 +150,8 @@ void SignalWindow::chSubEnabled(int i) {
 }
 
 void SignalWindow::bLinkEnabled(int i) {
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if (sobj == NULL)
         return;
     

@@ -17,6 +17,7 @@
 #include "WorldObj.h"
 #include "TDB.h"
 #include "Game.h"
+#include "GuiFunct.h"
 #include "Route.h"
 #include "GroupObj.h"
 #include "Terrain.h"
@@ -87,6 +88,9 @@ void Undo::UndoLast(){
         return;
     }
     UndoState *state = undoStates.back();
+    if((state->trackDB != nullptr || state->roadDB != nullptr)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
 
     qDebug() << "undo";
     
@@ -360,6 +364,8 @@ void Undo::PushWorldObjPlaced(WorldObj* obj){
 }
 
 void Undo::PushTrackDB(TDB* tdb, bool road){
+    if(!Game::writeTDB)
+        return;
     if(currentState == NULL)
         return;
     

@@ -117,6 +117,7 @@ public:
     int newTile(int x, int z, bool forced = false);
     void reloadTile(int x, int z);
     void reloadLoadedWorldObjects();
+    bool objectRequiresTrackDbWrite(WorldObj* obj) const;
     void deleteObj(WorldObj* obj);
     int removeAllInteractives(bool gui = true);
     void removeDynaTrax(QWidget *parent);
@@ -155,6 +156,7 @@ public:
     float* getPointerPosition(float *out, int &x, int &z, float *pos);
     void setMkrFile(QString name);
     virtual void getUnsavedInfo(QVector<QString> &items);
+    bool hasUnsavedTrackData();
     void showTrkEditr(Trk * val = NULL);
     void paintHeightMap(Brush* brush, int x, int z, float* p);
     WorldObj* placeObject(int x, int z, float* p);

@@ -217,6 +217,8 @@ void PropertiesPickup::eCapacityEnabled(QString val){
 }
 
 void PropertiesPickup::eContentEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if (pobj == NULL) {
         return;
     }

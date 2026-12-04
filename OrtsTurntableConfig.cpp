@@ -11,26 +11,28 @@
 #include <QVector>
 #include <cmath>
 
-bool OrtsTurntableConfig::is42mShapeReference(QString fileName) {
-    fileName.replace('\\', '/');
-    return fileName.section('/', -1).compare("A1t42mTurntable.s", Qt::CaseInsensitive) == 0;
-}
-
-bool OrtsTurntableConfig::hasRadialPaths(const TrackShape::SectionIdx *paths, int count,
-        double radius, double railHeight) {
-    if(count < 1 || paths == nullptr) return false;
+double OrtsTurntableConfig::radialBridgeDiameter(const TrackShape::SectionIdx *paths,
+        const QVector<double> &lengths) {
+    if(paths == nullptr || lengths.isEmpty() || !std::isfinite(lengths.first()) || lengths.first() <= 0)
+        return 0;
     constexpr double tolerance = 0.002;
     constexpr double radiansPerDegree = 3.14159265358979323846 / 180.0;
-    for(int i = 0; i < count; ++i) {
+    double centerX = 0, centerZ = 0;
+    for(qsizetype i = 0; i < lengths.size(); ++i) {
         const auto &path = paths[i];
-        if(!std::isfinite(path.rotDeg)) return false;
+        if(!std::isfinite(path.rotDeg) || !std::isfinite(path.pos[0]) || !std::isfinite(path.pos[1]) ||
+                !std::isfinite(path.pos[2]) || !std::isfinite(lengths[i]) || lengths[i] <= 0 ||
+                std::abs(lengths[i] - lengths.first()) >= tolerance) return 0;
         const double angle = std::remainder(double(path.rotDeg), 360.0) * radiansPerDegree;
-        if(!(std::abs(path.pos[0] + radius * std::sin(angle)) < tolerance &&
-                std::abs(path.pos[1] - railHeight) < tolerance &&
-                std::abs(path.pos[2] - radius * (1 - std::cos(angle))) < tolerance))
-            return false;
+        const double x = path.pos[0] + lengths[i] / 2 * std::sin(angle);
+        const double z = path.pos[2] + lengths[i] / 2 * std::cos(angle);
+        if(i == 0) {
+            centerX = x;
+            centerZ = z;
+        } else if(std::abs(x - centerX) >= tolerance || std::abs(z - centerZ) >= tolerance ||
+                std::abs(path.pos[1] - paths[0].pos[1]) >= tolerance) return 0;
     }
-    return true;
+    return lengths.first();
 }
 
 namespace {
@@ -70,9 +72,11 @@ bool OrtsTurntableConfig::append(const QByteArray &original, const Entry &entry,
     const QRegularExpression worldPattern("^w[+-][0-9]{6}[+-][0-9]{6}\\.w$",
                                          QRegularExpression::CaseInsensitiveOption);
     if(!worldPattern.match(entry.worldFile).hasMatch() || entry.shapeIndex < 0 ||
-            !QRegularExpression("^[A-Za-z_][A-Za-z0-9_]*$").match(entry.animation).hasMatch() ||
+            entry.animation.trimmed().isEmpty() || entry.animation.contains('"') ||
+            entry.animation.contains('\r') || entry.animation.contains('\n') || entry.animation.contains(QChar::Null) ||
             !std::isfinite(entry.x) || !std::isfinite(entry.y) || !std::isfinite(entry.z) ||
-            !std::isfinite(span) || span <= 0) {
+            !std::isfinite(span) || span <= 0 || (entry.maxAngle && (transfer ||
+                !std::isfinite(*entry.maxAngle) || *entry.maxAngle <= 0 || *entry.maxAngle >= 360))) {
         error = "The moving-table definition is invalid."; return false;
     }
     auto encoding = QStringConverter::Utf8;
@@ -156,11 +160,15 @@ bool OrtsTurntableConfig::append(const QByteArray &original, const Entry &entry,
     text.replace(tokens[0].start, tokens[0].end-tokens[0].start, QString::number(count+1));
     QString block = QString("\n%9 (\n    WFile ( \"%1\" )\n    UID ( %2 )\n"
             "    XOffset ( %3 )\n    YOffset ( %4 )\n    ZOffset ( %5 )\n"
-            "    TrackShapeIndex ( %6 )\n    Animation ( \"%7\" )\n    %10 ( %8 )\n)\n")
+            "    TrackShapeIndex ( %6 )\n")
         .arg(entry.worldFile).arg(entry.uid).arg(entry.x, 0, 'g', 12)
         .arg(entry.y, 0, 'g', 12).arg(entry.z, 0, 'g', 12)
-        .arg(entry.shapeIndex).arg(entry.animation).arg(span, 0, 'g', 12)
-        .arg(transfer ? "Transfertable" : "Turntable").arg(transfer ? "Length" : "Diameter");
+        .arg(entry.shapeIndex).arg(transfer ? "Transfertable" : "Turntable");
+    block += QString("    Animation ( \"%1\" )\n").arg(entry.animation);
+    block += QString("    %1 ( %2 )\n").arg(transfer ? "Length" : "Diameter").arg(span, 0, 'g', 12);
+    if(entry.maxAngle)
+        block += QString("    MaxAngle ( %1 )\n").arg(*entry.maxAngle, 0, 'g', 12);
+    block += ")\n";
     block.replace("\n", nl); text += block;
     QStringEncoder encoder(encoding);
     const QByteArray encoded = encoder(text);

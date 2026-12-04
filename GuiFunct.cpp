@@ -21,20 +21,6 @@
 namespace {
 void applyGenXWindowsCaption(QWidget *window);
 
-void playGenXDialogSound(){
-    if(!Game::scoSoundEnabled)
-        return;
-#ifdef Q_OS_WIN
-    const QString soundPath = QCoreApplication::applicationDirPath()
-        + "/content/SCOpluck.wav";
-    if(QFile::exists(soundPath)){
-        ::PlaySoundW(NULL, NULL, 0);
-        ::PlaySoundW(reinterpret_cast<const wchar_t*>(soundPath.utf16()), NULL,
-                     SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
-    }
-#endif
-}
-
 void replaceNativeMessageBoxIcon(QMessageBox *messageBox){
     if(messageBox == NULL
     || messageBox->property("scoNativeMessageSoundSuppressed").toBool())
@@ -113,7 +99,8 @@ protected:
         if(messageBox != NULL
         && !messageBox->property("scoDialogSoundPlayed").toBool()){
             messageBox->setProperty("scoDialogSoundPlayed", true);
-            playGenXDialogSound();
+            GuiFunct::playEditorSound(messageBox->property("scoDialogErrorBuzzer").toBool()
+                                      ? "SCObuzz.wav" : "SCOpluck.wav");
         }
 
         // Qt implements combo-box lists and menus as temporary top-level
@@ -760,9 +747,32 @@ void GuiFunct::showEditorNotice(QWidget *parent, const QString &heading,
     notice.exec();
 }
 
+void GuiFunct::playEditorSound(const QString &fileName){
+    if(!Game::scoSoundEnabled)
+        return;
+#ifdef Q_OS_WIN
+    const QString soundPath = QCoreApplication::applicationDirPath() + "/content/" + fileName;
+    if(QFile::exists(soundPath)){
+        ::PlaySoundW(NULL, NULL, 0);
+        ::PlaySoundW(reinterpret_cast<const wchar_t*>(soundPath.utf16()), NULL,
+                     SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+    }
+#else
+    Q_UNUSED(fileName);
+#endif
+}
+
+bool GuiFunct::requireTrackDbWrite(){
+    if(Game::writeTDB)
+        return true;
+    playEditorSound("SCObuzz.wav");
+    return false;
+}
+
 void GuiFunct::showEditorStopped(QWidget *parent, const QString &heading,
-                                 const QString &message){
+                                 const QString &message, bool useErrorBuzzer){
     QMessageBox stopped(parent);
+    stopped.setProperty("scoDialogErrorBuzzer", useErrorBuzzer);
     const int standardWidth =
         qRound(420.0f * qBound(0.75f, Game::uiScale, 1.25f));
     stopped.setIcon(QMessageBox::Warning);

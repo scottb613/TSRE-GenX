@@ -125,6 +125,8 @@ ErrorMessage* SoundRegionObj::checkForErrors(){
 }
 
 void SoundRegionObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
     
@@ -142,6 +144,8 @@ void SoundRegionObj::deleteTrItems(){
 }
 
 void SoundRegionObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     int trNodeId = tpos[0];
@@ -160,6 +164,8 @@ void SoundRegionObj::initTrItems(float* tpos){
 }
 
 void SoundRegionObj::flip(bool flipShape){
+    if(!Game::writeTDB)
+        return;
 
     TDB* tdb = Game::trackDB;
     for(int j = 0; j < this->trItemId.size()/2; j++){
@@ -175,6 +181,8 @@ void SoundRegionObj::flip(bool flipShape){
 }
 
 void SoundRegionObj::expandTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     qDebug() <<"ex sound region  "<<this->fileName;
 
@@ -225,6 +233,8 @@ void SoundRegionObj::expandTrItems(){
 }
 
 void SoundRegionObj::deleteSelectedTrItem(){
+    if(!Game::writeTDB)
+        return;
     if(selectionValue < 1)
         return;
     if(selectionValue > trItemId.size()/2)
@@ -290,6 +300,8 @@ void SoundRegionObj::set(QString sh, long long int val){
         return;
     }
     if (sh == ("update_type")) {
+        if(!Game::writeTDB)
+            return;
         this->soundregionTrackType = val;
         TDB* tdb = Game::trackDB;
         for(int j = 0; j < this->trItemId.size()/2; j++){

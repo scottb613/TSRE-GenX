@@ -5,13 +5,12 @@
 #include "TrackShape.h"
 #include <QByteArray>
 #include <QString>
+#include <QVector>
+#include <optional>
 
 namespace OrtsTurntableConfig {
-// World track filenames may be relative to GLOBAL/SHAPES and lead into a route.
-// This is only a candidate filter; the loaded animation/track profile is checked separately.
-bool is42mShapeReference(QString fileName);
-// Validate each path using its authored angle and the shared bridge geometry.
-bool hasRadialPaths(const TrackShape::SectionIdx *paths, int count, double radius, double railHeight);
+// Returns zero unless the straight bridge paths share a midpoint and length.
+double radialBridgeDiameter(const TrackShape::SectionIdx *paths, const QVector<double> &lengths);
 struct Entry {
     enum class Kind { Turntable, Transfer };
     Kind kind = Kind::Turntable;
@@ -21,6 +20,7 @@ struct Entry {
     QString animation;
     double x = 0, y = 0, z = 0, diameter = 0;
     double length = 0;
+    std::optional<double> maxAngle;
 };
 // Existing entries are never replaced, including custom rotation limits.
 bool append(const QByteArray &original, const Entry &entry, QByteArray &result,

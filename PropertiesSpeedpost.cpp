@@ -173,6 +173,8 @@ PropertiesSpeedpost::~PropertiesSpeedpost() {
 }
 
 void PropertiesSpeedpost::speedEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL) return;
     bool ok = false;
     int speedval = this->speed.text().toInt(&ok);
@@ -186,6 +188,8 @@ void PropertiesSpeedpost::speedEnabled(QString val){
 }
 
 void PropertiesSpeedpost::numberEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL) return;
     bool ok = false;
     float numberval = this->number.text().toFloat(&ok);
@@ -199,6 +203,8 @@ void PropertiesSpeedpost::numberEnabled(QString val){
 }
 
 void PropertiesSpeedpost::numberDotEnabled(int val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL) return;
     if(Game::debugOutput) qDebug()<<"aaa";
     Undo::StateBegin();
@@ -212,6 +218,8 @@ void PropertiesSpeedpost::numberDotEnabled(int val){
 }
 
 void PropertiesSpeedpost::chCustomNumberEnabled(int val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL) return;
     if(Game::debugOutput) qDebug()<<"aaa";
     Undo::StateBegin();
@@ -232,6 +240,8 @@ void PropertiesSpeedpost::chCustomNumberEnabled(int val){
 }
 
 void PropertiesSpeedpost::chCustomSpeedEnabled(int val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL) return;
     if(Game::debugOutput) qDebug()<<"aaa";
     Undo::StateBegin();
@@ -252,6 +262,8 @@ void PropertiesSpeedpost::chCustomSpeedEnabled(int val){
 }
 
 void PropertiesSpeedpost::kmmListSelected(int val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
@@ -269,6 +281,8 @@ void PropertiesSpeedpost::ptbListSelected(int val){
 }
 
 void PropertiesSpeedpost::flipSignal(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     Undo::StateBegin();
@@ -434,6 +448,8 @@ void PropertiesSpeedpost::eMaxPlacingDistanceEnabled(QString val){
 }
 
 void PropertiesSpeedpost::bDeleteSelectedEnabled(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     Undo::StateBegin();
@@ -444,6 +460,8 @@ void PropertiesSpeedpost::bDeleteSelectedEnabled(){
 }
 
 void PropertiesSpeedpost::bExpandEnabled(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     Undo::StateBegin();
@@ -479,6 +497,8 @@ void PropertiesSpeedpost::hacksButtonEnabled(){
 }
 
 void PropertiesSpeedpost::haxFixTrackItemsEnabled(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL){
         return;
     }

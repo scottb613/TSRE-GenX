@@ -97,6 +97,8 @@ void PropertiesSiding::showObj(GameObj* obj){
 }
 
 void PropertiesSiding:: disablePlatformEnabled(int state){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
@@ -109,6 +111,8 @@ void PropertiesSiding:: disablePlatformEnabled(int state){
 }
 
 void PropertiesSiding::namePlatformEnabled(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(pobj == NULL) return;
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);

@@ -30,6 +30,10 @@
 #include <QProgressDialog>
 #include <QOpenGLContext>
 #include <QDialogButtonBox>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScreen>
@@ -522,6 +526,10 @@ m_zRot(0) {
         }
         if (!scenePainted)
             return;
+        if (jumpChirpPending) {
+            jumpChirpPending = false;
+            playPlacementSound("SCOchirp.wav");
+        }
         if (openingTiming) {
             openingTiming->mark("first presented frame");
             openingTiming.reset();
@@ -703,8 +711,7 @@ void RouteEditorGLWidget::timerEvent(QTimerEvent *) {
         if (Game::lockCamera) emit updStatus(QString("camera"), QString("Camera LOCK")); else emit updStatus(QString("camera"), QString("Camera FREE"));
         if (Game::cameraStickToTerrain) emit updStatus(QString("camterr"), QString("Cam Terrain LOCK")); else emit updStatus(QString("camterr"), QString("Cam Terrain FREE"));
 
-        emit updStatus("autotdb", !Game::writeTDB ? "WriteTDB: OFF"
-                       : (autoAddToTDB ? "AutoTDB: ON" : "AutoTDB: OFF"));
+        updateTdbStatus();
         if(stickPointerToTerrain == true) emit updStatus(QString("stickterr"), QString("StickToTerrain: ON")); else emit updStatus(QString("stickterr"), QString("Stick to All: ON"));  /// EFO Added to
         if(resizeTool == true) emit updStatus(QString("resize"), QString("Resize: ON")); else emit updStatus(QString("resize"), QString("Resize: OFF"));  /// EFO Added to
         if(translateTool == true) emit updStatus(QString("translate"), QString("Translate: ON")); else emit updStatus(QString("translate"), QString("Translate: OFF"));  /// EFO Added to
@@ -759,6 +766,7 @@ bool RouteEditorGLWidget::initRoute(){
     openingTiming.reset();
     preparedViewPositions.clear();
     scenePainted = false;
+    jumpChirpPending = false;
     palettePending = false;
     clearPolyVegCorridor();
     wireSpans = QJsonObject();
@@ -1986,17 +1994,7 @@ void RouteEditorGLWidget::rejectPlacement() {
 }
 
 void RouteEditorGLWidget::playPlacementSound(QString fileName) {
-    if(!Game::scoSoundEnabled)
-        return;
-#ifdef Q_OS_WIN
-    QString soundPath = QCoreApplication::applicationDirPath() + "/content/" + fileName;
-    if (QFile::exists(soundPath)) {
-        ::PlaySoundW(NULL, NULL, 0);
-        ::PlaySoundW(reinterpret_cast<const wchar_t*>(soundPath.utf16()), NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
-    }
-#else
-    Q_UNUSED(fileName);
-#endif
+    GuiFunct::playEditorSound(fileName);
 }
 
 void RouteEditorGLWidget::queuePolyVegSuccessSound() {
@@ -2069,6 +2067,11 @@ void RouteEditorGLWidget::showModeChange() {
     playPlacementSound("SCOpress.wav");
 }
 
+void RouteEditorGLWidget::updateTdbStatus() {
+    emit updStatus("autotdb", !Game::writeTDB ? "WriteTDB: OFF"
+                   : (autoAddToTDB ? "AutoTDB: ON" : "AutoTDB: OFF"));
+}
+
 void RouteEditorGLWidget::userPlacementSound() {
     showPlacementSuccess();
 }
@@ -2085,11 +2088,8 @@ void RouteEditorGLWidget::userErrorSound() {
     playPlacementSound("SCObuzz.wav");
 }
 
-void RouteEditorGLWidget::userJumpSound() {
+void RouteEditorGLWidget::userJumpPressSound() {
     showModeChange();
-    QTimer::singleShot(1000, this, [this](){
-        playPlacementSound("SCOchirp.wav");
-    });
 }
 
 void RouteEditorGLWidget::showPlacementGuardError() {
@@ -2419,6 +2419,11 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                 if (selectedObj != NULL) {
                     if(selectedObj->typeObj == GameObj::worldobj){
                         WorldObj *worldObject = (WorldObj*)selectedObj;
+                        if(!Game::writeTDB && route->objectRequiresTrackDbWrite(worldObject)) {
+                            GuiFunct::showEditorStopped(this, tr("Write TDB is off"),
+                                tr("Enable Write TDB before deleting this selection."), true);
+                            break;
+                        }
                         bool polyVegBake = worldObject->typeID == WorldObj::sstatic
                             && PolyVegObject::isBakeShape(worldObject->fileName);
                         if(worldObject->typeID == WorldObj::groupobject) {
@@ -2434,6 +2439,8 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                         if(polyVegBake) refreshPolyVegTileCounts();
                     }
                     if(selectedObj->typeObj == GameObj::tritemobj){
+                        if(!GuiFunct::requireTrackDbWrite())
+                            break;
                         if(GuiFunct::confirmDestructiveAction(
                                 this, "Remove Track Item",
                                 "Remove this track item?\n\n"
@@ -2453,6 +2460,10 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                 break;
             case Qt::Key_C:
                 if (selectedObj != NULL) {
+                    if(!Game::writeTDB && selectedObj->typeObj == GameObj::worldobj
+                            && static_cast<WorldObj*>(selectedObj)->isTrackItem()
+                            && !GuiFunct::requireTrackDbWrite())
+                        break;
                     selectedObj->unselect();
                     if(selectedObj->typeObj == GameObj::worldobj){
                         setSelectedObj(route->placeObject(((WorldObj*)selectedObj)->x, ((WorldObj*)selectedObj)->y, ((WorldObj*)selectedObj)->position, ((WorldObj*)selectedObj)->qDirection, 0, ((WorldObj*)selectedObj)->getRefInfo()));
@@ -2471,6 +2482,11 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                     pickObjRotForPlacement();
                 break;
             case Qt::Key_Z:
+                if(!Game::writeTDB) {
+                    GuiFunct::showEditorStopped(this, tr("Write TDB is off"),
+                        tr("Enable Write TDB to add or remove track manually."), true);
+                    break;
+                }
                 //route->refreshObj(selectedWorldObj);
                 //route->trackDB->setDefaultEnd(0);
                 //route->addToTDB(selectedWorldObj, (float*)&lastNewObjPosT, (float*)&selectedWorldObj->position);
@@ -3001,13 +3017,13 @@ void RouteEditorGLWidget::mousePressEvent(QMouseEvent *event) {
                 lastPointerPos[2] = aktPointerPos[2];
             }
         }
-        if (toolEnabled == "signalLinkTool") {
+        if (toolEnabled == "signalLinkTool" && GuiFunct::requireTrackDbWrite()) {
             Undo::PushGameObjData((WorldObj*) selectedObj);
             Undo::PushTrackDB(Game::trackDB);
             route->linkSignal((int) camera->pozT[0], (int) camera->pozT[1], aktPointerPos, (WorldObj*) selectedObj);
             enableTool("");
         }
-        if (toolEnabled == "FlexTool") {
+        if (toolEnabled == "FlexTool" && GuiFunct::requireTrackDbWrite()) {
             emit flexData((int) camera->pozT[0], (int) camera->pozT[1], aktPointerPos);
         }
         if (toolEnabled == "heightTool") {
@@ -3440,9 +3456,32 @@ void RouteEditorGLWidget::applyStatusPanelCommand(
         showModeChange();
         return;
     }
-    if(name == "autotdb"){
-        if(Game::writeTDB)
+    if(name == "autotdb" || name == "tdbmode"){
+        const bool canCycleWrites = name == "tdbmode" && route && route->loaded &&
+                Game::writeEnabled && !Game::serverClient;
+        if(!canCycleWrites) {
+            if(!Game::writeTDB) return;
             autoAddToTDB = !autoAddToTDB;
+        } else if(!Game::writeTDB) {
+            // A route opened for conflict inspection must stay protected.
+            if(!route->tsection || route->tsection->dataOutOfSync) {
+                GuiFunct::showEditorStopped(this, tr("Track Database Writing"),
+                        tr("Resolve the route's track-section conflict before enabling database writes."));
+                return;
+            }
+            Game::writeTDB = true;
+            autoAddToTDB = true;
+        } else if(autoAddToTDB) {
+            autoAddToTDB = false;
+        } else {
+            if(route->hasUnsavedTrackData()) {
+                GuiFunct::showEditorStopped(this, tr("Track Database Writing"),
+                        tr("Save the pending track or road database and track-section edits before disabling database writes."));
+                return;
+            }
+            Game::writeTDB = false;
+        }
+        updateTdbStatus();
         showModeChange();
         return;
     }
@@ -3522,7 +3561,7 @@ void RouteEditorGLWidget::jumpTo(int X, int Z, float x, float y, float z) {
         return;
     }
 
-    QObject::disconnect(jumpChirpConnection);
+    jumpChirpPending = false;
     loadingJump = LoadingJump{tile, QVector3D(x, y, z)};
     scenePainted = false;
     if (RouteLoadTiming::enabled())
@@ -3545,9 +3584,8 @@ void RouteEditorGLWidget::moveCameraForJump(int X, int Z, float x, float y, floa
 }
 
 void RouteEditorGLWidget::armJumpChirp() {
-    QObject::disconnect(jumpChirpConnection);
-    jumpChirpConnection = QObject::connect(this, &QOpenGLWidget::frameSwapped,
-        this, [this](){ playPlacementSound("SCOchirp.wav"); }, Qt::SingleShotConnection);
+    scenePainted = false;
+    jumpChirpPending = true;
 }
 
 /// EFO Object Selected
@@ -9044,66 +9082,171 @@ void RouteEditorGLWidget::pickObjRotElevForPlacement(){
 }
 
 namespace {
-// Check the verified 42 m bridge and animation, then validate the authored radial paths.
-bool ortsTurntableEntry(WorldObj *obj, OrtsTurntableConfig::Entry &entry) {
-    if(obj == NULL || obj->typeID != WorldObj::trackobj ||
-            !OrtsTurntableConfig::is42mShapeReference(obj->fileName) ||
-            Game::trackDB == NULL || Game::trackDB->tsection == NULL)
-        return false;
-    const auto close = [](double a, double b) { return std::isfinite(a) && std::abs(a-b) < 0.002; };
-    SFile *model = obj->shapePointer;
-    if(model == NULL || model->loaded != 1 || model->iloscm != 2 ||
-            !model->macierz || model->animations.size() != 1)
-        return false;
-    if(model->macierz[0].name != "BASIN" || model->macierz[1].name != "TRACKPIECE")
-        return false;
-    // Reject variants whose basis or pivot differs from the verified model.
-    for(int m = 0; m < 2; ++m) {
-        for(int i = 0; i < 16; ++i) {
-            const double expected = i == 14 && m == 1 ? 21.0 : (i % 5 == 0 ? 1.0 : 0.0);
-            if(!close(model->macierz[m].param[i], expected)) return false;
-        }
-    }
-    const SFile::Animation &animation = model->animations.first();
-    if(animation.frames != 3599 || !close(animation.fps, 30) || animation.node.size() != 2)
-        return false;
-    const SFile::AnimNode &basin = animation.node[0];
-    const SFile::AnimNode &bridge = animation.node[1];
-    if(!basin.tcbKey.isEmpty() || !basin.slerpRot.isEmpty() || !basin.linearKey.isEmpty() ||
-            bridge.tcbKey.size() != 3 || !bridge.slerpRot.isEmpty()) return false;
-    const int frames[] = {0, 1800, 3600};
-    const double quaternions[][4] = {{0,0,0,1}, {0,1,0,0}, {0,0,0,-1}};
-    for(int i = 0; i < 3; ++i) {
-        if(bridge.tcbKey[i].frame != frames[i]) return false;
-        for(int j = 0; j < 4; ++j)
-            if(!close(bridge.tcbKey[i].quat[j], quaternions[i][j])) return false;
-        for(float parameter : bridge.tcbKey[i].param)
-            if(!close(parameter, 0)) return false;
-    }
-    for(const auto &key : bridge.linearKey)
-        if(!close(key.pos[0], 0) || !close(key.pos[1], 0) || !close(key.pos[2], 21)) return false;
-    TSectionDAT *sections = Game::trackDB->tsection;
-    const auto found = sections->shape.find(obj->sectionIdx);
-    if(found == sections->shape.end() || found->second == NULL) return false;
-    const TrackShape *shape = found->second;
-    if(!OrtsTurntableConfig::is42mShapeReference(shape->filename) ||
-            shape->roadshape ||
-            !OrtsTurntableConfig::hasRadialPaths(shape->path, shape->numpaths, 21, -0.18)) return false;
-    for(int i = 0; i < shape->numpaths; ++i) {
-        const auto &path = shape->path[i];
-        if(path.n != 2) return false;
+double straightTurntableDiameter(const TSectionDAT &sections, const TrackShape &shape) {
+    if(shape.path == nullptr || shape.numpaths <= 0) return 0;
+    QVector<double> lengths;
+    lengths.reserve(shape.numpaths);
+    for(int i = 0; i < shape.numpaths; ++i) {
+        const auto &path = shape.path[i];
+        if(path.n < 1 || path.n > RouteSectionPolicy::trackPathCapacity) return 0;
         double length = 0;
         for(int j = 0; j < path.n; ++j) {
-            const auto section = sections->sekcja.find(path.sect[j]);
-            if(section == sections->sekcja.end() || section->second == NULL || section->second->type != 0)
-                return false;
-            length += section->second->getDlugosc();
+            const auto section = sections.sekcja.find(path.sect[j]);
+            if(section == sections.sekcja.end() || section->second == nullptr ||
+                    section->second->type != 0) return 0;
+            const double part = section->second->getDlugosc();
+            if(!std::isfinite(part) || part <= 0) return 0;
+            length += part;
         }
-        if(!close(length, 42)) return false;
+        lengths.append(length);
     }
+    return OrtsTurntableConfig::radialBridgeDiameter(shape.path, lengths);
+}
+
+bool inferTurntablePivot(const SFile &model, const SFile::Animation &animation, int index,
+        OrtsTurntableConfig::Entry &entry) {
+    const auto close = [](double a, double b) { return std::abs(a - b) < 0.002; };
+    const auto &bridge = animation.node[index];
+    const auto &matrix = model.macierz[index];
+    if(animation.frames <= 0 || !std::isfinite(animation.fps) || animation.fps <= 0 ||
+            model.iloscd <= 0 || !model.distancelevel) return false;
+    for(int i = 0; i < 16; ++i) {
+        if(i >= 12 && i <= 14) {
+            if(!std::isfinite(matrix.param[i])) return false;
+        } else if(!close(matrix.param[i], i % 5 == 0 ? 1 : 0)) return false;
+    }
+    for(int lod = 0; lod < model.iloscd; ++lod) {
+        const auto &level = model.distancelevel[lod];
+        if(!level.hierarchia || index >= level.ilosch) return false;
+        int parent = level.hierarchia[index];
+        for(int depth = 0; parent >= 0; ++depth) {
+            if(depth >= model.iloscm || parent >= level.ilosch ||
+                    parent >= model.iloscm || parent >= animation.node.size()) return false;
+            const auto &node = animation.node[parent];
+            if(!node.tcbKey.isEmpty() || !node.slerpRot.isEmpty() || !node.linearKey.isEmpty())
+                return false;
+            for(int i = 0; i < 16; ++i)
+                if(!close(model.macierz[parent].param[i], i % 5 == 0 ? 1 : 0)) return false;
+            parent = level.hierarchia[parent];
+        }
+    }
+    bool rotates = false;
+    const auto verticalKey = [&](const auto &key) {
+        const auto &q = key.quat;
+        rotates |= std::abs(q[1]) > 0.002;
+        return close(q[0], 0) && close(q[2], 0) && close(q[1] * q[1] + q[3] * q[3], 1);
+    };
+    if(bridge.tcbKey.size() + bridge.slerpRot.size() < 2 ||
+            !std::all_of(bridge.tcbKey.cbegin(), bridge.tcbKey.cend(), verticalKey) ||
+            !std::all_of(bridge.slerpRot.cbegin(), bridge.slerpRot.cend(), verticalKey) || !rotates)
+        return false;
+    for(const auto &key : bridge.linearKey)
+        for(int i = 0; i < 3; ++i)
+            if(!close(key.pos[i], matrix.param[12 + i])) return false;
+    entry.x = matrix.param[12];
+    entry.y = matrix.param[13];
+    entry.z = matrix.param[14];
+    return true;
+}
+
+bool ortsTurntableEntry(WorldObj *obj, OrtsTurntableConfig::Entry &entry,
+        QStringList &animationNames, bool &inferred) {
+    if(obj == nullptr || obj->typeID != WorldObj::trackobj ||
+            Game::trackDB == nullptr || Game::trackDB->tsection == nullptr) return false;
+    const SFile *model = obj->shapePointer;
+    if(model == nullptr || model->loaded != 1 || !model->macierz ||
+            model->animations.isEmpty()) return false;
+    const TSectionDAT &sections = *Game::trackDB->tsection;
+    const auto found = sections.shape.find(obj->sectionIdx);
+    if(found == sections.shape.end() || found->second == nullptr || found->second->roadshape)
+        return false;
+
+    // Open Rails uses the first animation. Matrix names identify its rotating nodes.
+    const auto &animation = model->animations.first();
+    int rotatingIndex = -1;
+    for(int i = 0; i < model->iloscm && i < animation.node.size(); ++i) {
+        const auto &node = animation.node[i];
+        if(node.tcbKey.size() + node.slerpRot.size() < 2 || model->macierz[i].name.isEmpty())
+            continue;
+        animationNames.append(model->macierz[i].name);
+        rotatingIndex = i;
+    }
+    if(animationNames.isEmpty()) return false;
+
     entry.worldFile = "w" + Tile::getNameXY(obj->x) + Tile::getNameXY(-obj->y) + ".w";
-    entry.uid = obj->UiD; entry.shapeIndex = obj->sectionIdx;
-    entry.animation = "TRACKPIECE"; entry.z = 21; entry.diameter = 42;
+    entry.uid = obj->UiD;
+    entry.shapeIndex = obj->sectionIdx;
+    entry.diameter = straightTurntableDiameter(sections, *found->second);
+    const bool uniquePivot = animationNames.size() == 1 &&
+            inferTurntablePivot(*model, animation, rotatingIndex, entry);
+    inferred = entry.diameter > 0 && uniquePivot;
+    if(uniquePivot) entry.animation = animationNames.first();
+    return true;
+}
+
+bool confirmTurntableSetup(QWidget *parent, OrtsTurntableConfig::Entry &entry,
+        const QStringList &animationNames, bool inferred) {
+    QDialog dialog(parent);
+    GuiFunct::styleEditorDialog(&dialog);
+    const QString title = QObject::tr("Activate Turntable");
+    dialog.setWindowTitle(title);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *heading = new QLabel(title.toUpper(), &dialog);
+    GuiFunct::styleEditorTitle(heading);
+    layout->addWidget(heading);
+    auto *instructions = new QLabel(inferred
+            ? QObject::tr("Check the detected pivot and the diameter suggested by the bridge track length before saving.")
+            : QObject::tr("Enter the bridge settings from the working Open Rails table or shape documentation."),
+            &dialog);
+    instructions->setWordWrap(true);
+    layout->addWidget(instructions);
+
+    auto *form = new QFormLayout;
+    auto *animation = new QComboBox(&dialog);
+    animation->addItems(animationNames);
+    animation->setCurrentIndex(animationNames.size() == 1 ? 0 : -1);
+    form->addRow(QObject::tr("Bridge animation"), animation);
+    const auto addValue = [&](const QString &label, double minimum, double maximum, double value) {
+        auto *field = new QDoubleSpinBox(&dialog);
+        field->setDecimals(6);
+        field->setRange(minimum, maximum);
+        field->setValue(value);
+        form->addRow(label, field);
+        return field;
+    };
+    auto *diameter = addValue(QObject::tr("Diameter (m)"), 0, 1000000, entry.diameter);
+    auto *x = addValue(QObject::tr("X pivot offset (m)"), -1000000, 1000000, entry.x);
+    auto *y = addValue(QObject::tr("Y pivot offset (m)"), -1000000, 1000000, entry.y);
+    auto *z = addValue(QObject::tr("Z pivot offset (m)"), -1000000, 1000000, entry.z);
+    auto *limit = addValue(QObject::tr("Maximum rotation (°)"), 0, 359.999999, 0);
+    limit->setSpecialValueText(QObject::tr("Full rotation"));
+    limit->setToolTip(QObject::tr("Use the table's operating limit. Track approach spacing does not set this value."));
+    layout->addLayout(form);
+
+    auto *confirmed = new QCheckBox(QObject::tr("I verified these settings for this turntable."), &dialog);
+    confirmed->setVisible(!inferred);
+    layout->addWidget(confirmed);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    auto *save = buttons->button(QDialogButtonBox::Save);
+    const auto updateSave = [=]() {
+        save->setEnabled(diameter->value() > 0 && animation->currentIndex() >= 0 &&
+                (inferred || confirmed->isChecked()));
+    };
+    QObject::connect(diameter, &QDoubleSpinBox::valueChanged, &dialog, updateSave);
+    QObject::connect(animation, &QComboBox::currentIndexChanged, &dialog, updateSave);
+    QObject::connect(confirmed, &QCheckBox::toggled, &dialog, updateSave);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    updateSave();
+    if(dialog.exec() != QDialog::Accepted) return false;
+
+    entry.animation = animation->currentText();
+    entry.diameter = diameter->value();
+    entry.x = x->value();
+    entry.y = y->value();
+    entry.z = z->value();
+    if(limit->value() > 0) entry.maxAngle = limit->value();
     return true;
 }
 
@@ -9184,9 +9327,10 @@ bool ortsTransferEntry(WorldObj *obj, OrtsTurntableConfig::Entry &entry) {
     return true;
 }
 
-bool ortsMovingTableEntry(WorldObj *obj, OrtsTurntableConfig::Entry &entry) {
+bool ortsMovingTableEntry(WorldObj *obj, OrtsTurntableConfig::Entry &entry,
+        QStringList &animationNames, bool &inferred) {
     entry = OrtsTurntableConfig::Entry();
-    return ortsTurntableEntry(obj, entry) || ortsTransferEntry(obj, entry);
+    return ortsTransferEntry(obj, entry) || ortsTurntableEntry(obj, entry, animationNames, inferred);
 }
 
 }
@@ -9322,17 +9466,23 @@ void RouteEditorGLWidget::showContextMenu(const QPoint & point) {
         selectedObj->pushContextMenuActions(&menu);
 
         OrtsTurntableConfig::Entry turntable;
+        QStringList turntableAnimations;
+        bool turntableInferred = false;
         if(selectedObj->typeObj == GameObj::worldobj &&
-                ortsMovingTableEntry(static_cast<WorldObj*>(selectedObj), turntable)) {
+                ortsMovingTableEntry(static_cast<WorldObj*>(selectedObj), turntable,
+                    turntableAnimations, turntableInferred)) {
             const QString activationTitle = turntable.kind == OrtsTurntableConfig::Entry::Kind::Transfer
                     ? tr("Activate Transfer") : tr("Activate Turntable");
             QAction *activate = menu.addAction(activationTitle);
             activate->setEnabled(Game::writeEnabled && Game::serverClient == NULL);
             connect(activate, &QAction::triggered, this, [this, activationTitle]() {
                 OrtsTurntableConfig::Entry entry;
+                QStringList animationNames;
+                bool inferred = false;
                 if(!Game::writeEnabled || Game::serverClient != NULL || selectedObj == NULL ||
                         selectedObj->typeObj != GameObj::worldobj ||
-                        !ortsMovingTableEntry(static_cast<WorldObj*>(selectedObj), entry)) return;
+                        !ortsMovingTableEntry(static_cast<WorldObj*>(selectedObj), entry,
+                            animationNames, inferred)) return;
                 WorldObj *obj = static_cast<WorldObj*>(selectedObj);
                 const QString routeDirectory = Game::root + "/routes/" + Game::route;
                 QVector<QString> unsaved;
@@ -9350,6 +9500,8 @@ void RouteEditorGLWidget::showContextMenu(const QPoint & point) {
                         tr("Add this moving table to TDB and save the route first."));
                     return;
                 }
+                if(entry.kind == OrtsTurntableConfig::Entry::Kind::Turntable &&
+                        !confirmTurntableSetup(this, entry, animationNames, inferred)) return;
                 QString error; bool alreadyPresent = false;
                 if(!OrtsTurntableConfig::activate(routeDirectory, entry, alreadyPresent, error)) {
                     GuiFunct::showEditorStopped(this, activationTitle, error);

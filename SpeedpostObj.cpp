@@ -190,6 +190,8 @@ ErrorMessage* SpeedpostObj::checkForErrors(){
 }
 
 void SpeedpostObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
     
@@ -246,6 +248,8 @@ float SpeedpostObj::getNumber(){
 }
 
 void SpeedpostObj::setSpeed(float val){
+    if(!Game::writeTDB)
+        return;
     if(this->trItemId.size() < 2){
         qDebug() << "speedpost: fail trItemId";
         return;
@@ -260,6 +264,8 @@ void SpeedpostObj::setSpeed(float val){
 }
 
 void SpeedpostObj::setNumber(float val){
+    if(!Game::writeTDB)
+        return;
     if(this->trItemId.size() < 2){
         qDebug() << "speedpost: fail trItemId";
         return;
@@ -274,6 +280,8 @@ void SpeedpostObj::setNumber(float val){
 }
 
 void SpeedpostObj::setSpeedUnitId(int val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     if(this->trItemId.size() < 2)
         return;
@@ -297,6 +305,8 @@ int SpeedpostObj::getSpeedUnitId(){
 }
 
 void SpeedpostObj::setSpeedInsteadNumber(bool val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     if(this->trItemId.size() < 2)
         return;
@@ -307,6 +317,8 @@ void SpeedpostObj::setSpeedInsteadNumber(bool val){
 }
 
 void SpeedpostObj::setNumberInsteadSpeed(bool val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     if(this->trItemId.size() < 2)
         return;
@@ -353,6 +365,8 @@ bool SpeedpostObj::isNumberDot(){
 }
 
 void SpeedpostObj::setNumberDot(bool val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     if(this->trItemId.size() < 2)
         return;
@@ -367,6 +381,8 @@ void SpeedpostObj::setNumberDot(bool val){
 }
 
 void SpeedpostObj::setTrainType(int val){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
 
     for(int j = 0; j < this->trItemId.size()/2; j++){
@@ -379,6 +395,8 @@ void SpeedpostObj::setTrainType(int val){
 
 
 void SpeedpostObj::flip(bool flipShape){
+    if(!Game::writeTDB)
+        return;
     if(flipShape){
         Quat::rotateY(this->qDirection, this->qDirection, M_PI);
         this->setMartix();
@@ -398,6 +416,8 @@ void SpeedpostObj::flip(bool flipShape){
 }
 
 void SpeedpostObj::expandTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     qDebug() <<"expand sound region  "<<this->fileName;
 
@@ -452,6 +472,8 @@ Game::resetTools = true;  // fake signal
 }
 
 int SpeedpostObj::fixTrackItems(){
+    if(!Game::writeTDB)
+        return 0;
     if(this->trItemId.size() < 2)
         return -1;
     TRitem* item = Game::trackDB->trackItems[this->trItemId[1]];
@@ -493,6 +515,8 @@ int SpeedpostObj::fixTrackItems(){
 }
 
 void SpeedpostObj::deleteSelectedTrItem(){
+    if(!Game::writeTDB)
+        return;
     if(selectionValue < 1)
         return;
     if(selectionValue > trItemId.size()/2)
@@ -513,6 +537,8 @@ void SpeedpostObj::deleteSelectedTrItem(){
 }
 
 void SpeedpostObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     int trNodeId = tpos[0];

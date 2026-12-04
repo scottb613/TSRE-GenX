@@ -300,6 +300,8 @@ void CarSpawnerObj::set(QString sh, FileBuffer* data) {
 }
 
 void CarSpawnerObj::setPosition(int x, int z, float* p){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::roadDB;
     
     int nodeId[4];
@@ -338,6 +340,8 @@ void CarSpawnerObj::setPosition(int x, int z, float* p){
 }
 
 void CarSpawnerObj::translate(float px, float py, float pz){
+    if(!Game::writeTDB)
+        return;
     if(pz == 0) 
         return;
     TDB* tdb = Game::roadDB;
@@ -387,6 +391,8 @@ bool CarSpawnerObj::isTrackItem(){
 }
 
 void CarSpawnerObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     int trNodeId = tpos[0];
@@ -411,6 +417,8 @@ Game::resetTools = true;  // fake signal
 }
 
 void CarSpawnerObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
     for(int i = 0; i<this->trItemIdCount/2; i++){
@@ -630,6 +638,8 @@ void CarSpawnerObj::renderTritems(GLUU* gluu, int selectionColor){
 };
 
 void CarSpawnerObj::expand(){
+    if(!Game::writeTDB)
+        return;
     TDB *tdb = Game::roadDB;
     int id = tdb->findTrItemNodeId(this->trItemId[1]);
     float maxLen = tdb->getVectorSectionLength(id);

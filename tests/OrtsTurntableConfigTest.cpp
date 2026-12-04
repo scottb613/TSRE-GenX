@@ -21,13 +21,6 @@ static void write(const QString &path, const QByteArray &bytes) {
 }
 int main(int argc, char **argv) {
     QCoreApplication application(argc, argv);
-    for(const QString &reference : {QString("A1t42mTurntable.s"),
-            QString("../../ROUTES/Test Route/SHAPES/a1t42mturntable.s"),
-            QString("..\\..\\ROUTES\\Test Route\\SHAPES\\A1t42mTurntable.s")})
-        require(OrtsTurntableConfig::is42mShapeReference(reference), "global or route-local reference");
-    for(const QString &reference : {QString("Other.s"), QString("A1t42mTurntable.s.bak"),
-            QString("A1t42mTurntable.s/Other.s"), QString()})
-        require(!OrtsTurntableConfig::is42mShapeReference(reference), "reject unrelated reference");
     TrackShape::SectionIdx unevenPaths[] = {
         {2, {0.f, -0.18f, 0.f}, 0.f},
         {2, {-4.545232f, -0.18f, 0.497784f}, 12.5f},
@@ -35,16 +28,25 @@ int main(int argc, char **argv) {
         {2, {-20.843469f, -0.18f, 18.440744f}, 83.f},
         {2, {-3.646612f, -0.18f, 41.680963f}, 170.f}
     };
-    require(OrtsTurntableConfig::hasRadialPaths(unevenPaths, 5, 21, -0.18),
+    const QVector<double> lengths42(5, 42.0);
+    require(OrtsTurntableConfig::radialBridgeDiameter(unevenPaths, lengths42) == 42,
             "accept unequal spacing and fractional angles");
     unevenPaths[2].rotDeg = 40.f;
-    require(!OrtsTurntableConfig::hasRadialPaths(unevenPaths, 5, 21, -0.18),
+    require(OrtsTurntableConfig::radialBridgeDiameter(unevenPaths, lengths42) == 0,
             "reject an angle that disagrees with the path position");
     unevenPaths[2].rotDeg = std::numeric_limits<float>::quiet_NaN();
-    require(!OrtsTurntableConfig::hasRadialPaths(unevenPaths, 5, 21, -0.18),
+    require(OrtsTurntableConfig::radialBridgeDiameter(unevenPaths, lengths42) == 0,
             "reject non-finite angles");
-    require(!OrtsTurntableConfig::hasRadialPaths(unevenPaths, 0, 21, -0.18),
+    require(OrtsTurntableConfig::radialBridgeDiameter(unevenPaths, {}) == 0,
             "reject an empty path list");
+    const TrackShape::SectionIdx paths27[] = {
+        {1, {-11.5f, 0.25f, 7.f}, 90.f},
+        {3, {2.f, 0.25f, -6.5f}, 0.f}
+    };
+    require(OrtsTurntableConfig::radialBridgeDiameter(paths27, {27, 27}) == 27,
+            "accept another diameter, rail height, shifted center and reversed ordering");
+    require(OrtsTurntableConfig::radialBridgeDiameter(paths27, {27, 28}) == 0,
+            "reject unequal bridge lengths");
     OrtsTurntableConfig::Entry entry;
     entry.worldFile = "w-000001+000002.w"; entry.uid = 12;
     entry.shapeIndex = 24864; entry.animation = "TRACKPIECE";
@@ -59,6 +61,23 @@ int main(int argc, char **argv) {
     require(!generated.contains("MaxAngle"), "new entry does not infer a rotation limit");
     require(OrtsTurntableConfig::append(output, entry, duplicate, present, error) &&
             present && duplicate == output, "idempotent activation");
+
+    auto partial = entry;
+    partial.animation = "Custom Bridge %8";
+    partial.diameter = 27;
+    partial.z = 13.4;
+    partial.maxAngle = 40.5;
+    QByteArray partialBytes;
+    require(OrtsTurntableConfig::append({}, partial, partialBytes, present, error), "write partial table");
+    QStringDecoder partialDecoder(QStringConverter::Utf16LE);
+    const QString partialText = partialDecoder(partialBytes.mid(2));
+    require(partialText.contains("ZOffset ( 13.4 )") && partialText.contains("Diameter ( 27 )") &&
+            partialText.contains("Animation ( \"Custom Bridge %8\" )") &&
+            partialText.contains("MaxAngle ( 40.5 )"), "write independent pivot, diameter, name and limit");
+    require(OrtsTurntableConfig::append(partialBytes, entry, duplicate, present, error) &&
+            present && duplicate == partialBytes, "reactivation preserves the partial table");
+    partial.maxAngle = 360;
+    require(!OrtsTurntableConfig::append({}, partial, partialBytes, present, error), "reject an out-of-range limit");
 
     const QByteArray existing = "\n2\n_INFO ( \"preserve (notes)\" )\n"
         "Turntable ( WFile ( \"w-000001+000002.w\" ) UID ( 9 ) MaxAngle ( 40 ) )\n"

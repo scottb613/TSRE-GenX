@@ -657,6 +657,8 @@ bool RulerObj::snapSelectedSpecialPointToTerrain() {
 }
 
 void RulerObj::createRoadPaths(){
+    if(!Game::writeTDB)
+        return;
     float tlength = 0;
     DynTrackObj* dobj = new DynTrackObj();
     dobj->load(x, y);
@@ -682,6 +684,8 @@ void RulerObj::createRoadPaths(){
 }
 
 void RulerObj::removeRoadPaths(){
+    if(!Game::writeTDB)
+        return;
     bool ok;
     ok = Game::roadDB->removeTrackFromTDB(x, y, UiD);
     //if(ok)

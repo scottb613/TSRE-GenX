@@ -120,6 +120,8 @@ void PickupObj::getTrackItemIds(QVector<int> &ids, int tdbId){
 }
 
 void PickupObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
     
@@ -184,6 +186,8 @@ ErrorMessage* PickupObj::checkForErrors(){
 }
 
 void PickupObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     int trNodeId = tpos[0];
@@ -231,6 +235,8 @@ void PickupObj::alignToTrack(float heading) {
 }
 
 void PickupObj::rotateTrack90() {
+    if(!Game::writeTDB)
+        return;
     PickupTrackAlignment::upright(qDirection,
             PickupTrackAlignment::heading(qDirection) + static_cast<float>(M_PI / 2));
     WorldObj::rotate(0, 0, 0);

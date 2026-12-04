@@ -56,6 +56,8 @@ void WorldObj::setModified(bool val){
     if(Game::serverClient != NULL){
         if(val){
             Game::serverClient->updateWorldObjData(this);
+            if(!Game::writeTDB)
+                return;
             QVector<int> ids;
             getTrackItemIds(ids, 0);
             foreach(int i, ids){

@@ -67,7 +67,7 @@ signals:
     void jumpTo(PreciseTileCoordinate* coords);
     void sendMsg(QString name, QString val);
     void requestMainFocus();
-    void jumpSoundRequested();
+    void jumpPressSoundRequested();
 
 protected:
     void hideEvent(QHideEvent *e);

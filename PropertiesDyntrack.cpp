@@ -13,6 +13,8 @@
 #include "DynTrackObj.h"
 #include "Flex.h"
 #include "Game.h"
+#include "GuiFunct.h"
+#include "Route.h"
 #include "GLMatrix.h"
 #include "GuiFunct.h"
 #include "TDB.h"
@@ -409,6 +411,10 @@ void PropertiesDyntrack::updateObj(GameObj* obj){
 }
 
 void PropertiesDyntrack::chSectEnabled(int idx){
+    if(!Game::writeTDB && Game::currentRoute
+            && Game::currentRoute->objectRequiresTrackDbWrite(dobj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(Game::debugOutput) qDebug() << "chSectEnabled";
     if(dobj == NULL){
         infoLabel->setText("NULL");
@@ -442,6 +448,10 @@ void PropertiesDyntrack::chSectEnabled(int idx){
 }
 
 void PropertiesDyntrack::sSectEnabled(int idx){
+    if(!Game::writeTDB && Game::currentRoute
+            && Game::currentRoute->objectRequiresTrackDbWrite(dobj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(Game::debugOutput) qDebug() << "sSectEnabled";
     if(dobj == NULL){
         infoLabel->setText("NULL");
@@ -473,6 +483,8 @@ void PropertiesDyntrack::flexEnabled(){
 }
 
 void PropertiesDyntrack::flexData(int x, int z, float* p){
+    if(!Game::writeTDB)
+        return;
     emit enableTool("");
     if(dobj == NULL || p == NULL){
         qWarning() << "Auto-Flex rejected: no selected Dynamic Track or pointer position";
@@ -614,6 +626,10 @@ float PropertiesDyntrack::getStepValue(float step){
 }
 
 void PropertiesDyntrack::elevPromEnabled(QString val){
+    if(!Game::writeTDB && Game::currentRoute
+            && Game::currentRoute->objectRequiresTrackDbWrite(dobj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(dobj == NULL){
         return;
     }
@@ -644,6 +660,10 @@ void PropertiesDyntrack::elevPromEnabled(QString val){
 }
 
 void PropertiesDyntrack::elevStepEnabled(QString val){
+    if(!Game::writeTDB && Game::currentRoute
+            && Game::currentRoute->objectRequiresTrackDbWrite(dobj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(dobj == NULL)
         return;
 
@@ -659,6 +679,10 @@ void PropertiesDyntrack::elevStepEnabled(QString val){
 }
 
 void PropertiesDyntrack::elev1inXmEnabled(QString val){
+    if(!Game::writeTDB && Game::currentRoute
+            && Game::currentRoute->objectRequiresTrackDbWrite(dobj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(dobj == NULL){
         return;
     }
@@ -689,6 +713,10 @@ void PropertiesDyntrack::elev1inXmEnabled(QString val){
 }
 
 void PropertiesDyntrack::elevProgEnabled(QString val){
+    if(!Game::writeTDB && Game::currentRoute
+            && Game::currentRoute->objectRequiresTrackDbWrite(dobj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(dobj == NULL){
          return;
     }
@@ -720,6 +748,10 @@ void PropertiesDyntrack::elevProgEnabled(QString val){
 }
  
 void PropertiesDyntrack::elevPropEnabled(QString val){
+    if(!Game::writeTDB && Game::currentRoute
+            && Game::currentRoute->objectRequiresTrackDbWrite(dobj)
+            && !GuiFunct::requireTrackDbWrite())
+        return;
     if(dobj == NULL){
         return;
     }

@@ -243,6 +243,8 @@ ErrorMessage* SignalObj::checkForErrors(){
 }
 
 void SignalObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
     
@@ -294,6 +296,8 @@ void SignalObj::getTrackItemIds(QVector<int> &ids, int tdbId){
 }
 
 void SignalObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     int trNodeId = tpos[0];
@@ -458,6 +462,8 @@ bool SignalObj::isJunctionAvailable(int i){
 }
 
 /*void SignalObj::linkSignal(int subsigId, int from, int to){
+    if(!Game::writeTDB)
+        return;
     if(!this->signalUnit[subsigId].enabled) return;
     if(!this->signalUnit[subsigId].head) return;
     TDB* tdb = Game::trackDB;
@@ -467,6 +473,8 @@ bool SignalObj::isJunctionAvailable(int i){
 }*/
 
 void SignalObj::linkSignal(int trackId, int dist){
+    if(!Game::writeTDB)
+        return;
     if(!this->signalUnit[subObjSelected].enabled) return;
     if(!this->signalUnit[subObjSelected].head) return;
     TDB* tdb = Game::trackDB;
@@ -496,6 +504,8 @@ bool SignalObj::isSubObjEnabled(int i){
 }
 
 void SignalObj::enableSubObj(int i){
+    if(!Game::writeTDB)
+        return;
     if(isSubObjEnabled(i)) return;
     if(signalShape == NULL)
         return;
@@ -543,6 +553,8 @@ void SignalObj::enableSubObj(int i){
 }
 
 void SignalObj::disableSubObj(int i){
+    if(!Game::writeTDB)
+        return;
     if(!isSubObjEnabled(i)) 
         return;
     if(signalShape == NULL)
@@ -620,6 +632,8 @@ void SignalObj::checkFlags(QStringList &list){
 }
 
 void SignalObj::fixFlags(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     unsigned int tFlags;
     for(int i = 0; i < 32; i++){
@@ -659,6 +673,8 @@ void SignalObj::fixFlags(){
 }
 
 void SignalObj::flip(bool flipShape){
+    if(!Game::writeTDB)
+        return;
     if(flipShape){
         Quat::rotateY(this->qDirection, this->qDirection, M_PI);
         this->setMartix();

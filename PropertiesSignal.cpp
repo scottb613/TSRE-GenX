@@ -332,6 +332,8 @@ void PropertiesSignal::showObj(GameObj* obj){
 }
 
 void PropertiesSignal::updateObj(GameObj* obj){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL){
         return;
     }
@@ -391,7 +393,9 @@ void PropertiesSignal::shiftSignal()
     Undo::StateEnd();
 }
 
-void PropertiesSignal::flipSignal(){    
+void PropertiesSignal::flipSignal(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     Undo::StateBegin();

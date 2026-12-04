@@ -199,6 +199,8 @@ void ErrorMessageProperties::bSelectReleased(){
 }
 
 void ErrorMessageProperties::deleteCurrentItem(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(currentMessage != nullptr && !currentMessage->rejectedWorldHash.isEmpty()){
         if(!Game::writeEnabled) return;
         const QString root = currentMessage->rejectedWorldRoot;

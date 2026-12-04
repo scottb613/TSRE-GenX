@@ -11,6 +11,8 @@
 #include "GroupObj.h"
 #include "GLMatrix.h"
 #include "Route.h"
+#include "Game.h"
+#include "GuiFunct.h"
 
 GroupObj::GroupObj() {
     this->typeID = WorldObj::groupobject;
@@ -37,6 +39,13 @@ GroupObj::~GroupObj() {
 }
 
 void GroupObj::fromNewObjects(GroupObj* objList, Route* route, int x, int z, float *p){
+    if(!Game::writeTDB) {
+        for(WorldObj* member : objList->objects) {
+            if(member != nullptr && member->isTrackItem()
+                    && !GuiFunct::requireTrackDbWrite())
+                return;
+        }
+    }
     this->unselect();
     objects.clear();
     float *q;
@@ -186,6 +195,8 @@ float *GroupObj::getQuatRotation(){
 }
 
 void GroupObj::translate(float px, float py, float pz){
+    if(!Game::writeTDB && Game::currentRoute && Game::currentRoute->objectRequiresTrackDbWrite(this))
+        return;
     for(int i = 0; i < this->objects.size(); i++){
         this->objects[i]->translate(px, py, pz);
     }
@@ -198,6 +209,8 @@ void GroupObj::randomTransform(Ref::RandomTransformation* transformation){
 }
 
 void GroupObj::rotate(float x, float y, float z){
+    if(!Game::writeTDB && Game::currentRoute && Game::currentRoute->objectRequiresTrackDbWrite(this))
+        return;
     if(individualRotation){
         for(int i = 0; i < this->objects.size(); i++){
             this->objects[i]->rotate(x, y, z);
@@ -236,6 +249,8 @@ void GroupObj::resize(float x, float y, float z){
 }
 
 void GroupObj::setPosition(int x, int z, float* p){
+    if(!Game::writeTDB && Game::currentRoute && Game::currentRoute->objectRequiresTrackDbWrite(this))
+        return;
     float tpos[3];
     float tp[3];
     int pid = 0;
@@ -263,6 +278,8 @@ void GroupObj::setPositionYValue(float val){
 }
 
 void GroupObj::setPosition(float* p){
+    if(!Game::writeTDB && Game::currentRoute && Game::currentRoute->objectRequiresTrackDbWrite(this))
+        return;
     float tpos[3];
     float tp[3];
     int pid = 0;

@@ -12,6 +12,7 @@
 #include "SoundRegionObj.h"
 #include "SoundList.h"
 #include "Game.h"
+#include "GuiFunct.h"
 
 PropertiesSoundRegion::PropertiesSoundRegion() {
     
@@ -98,6 +99,8 @@ PropertiesSoundRegion::~PropertiesSoundRegion() {
 }
 
 void PropertiesSoundRegion::sourcesListSelected(QString val){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     if(Game::soundList == NULL)
@@ -112,6 +115,8 @@ void PropertiesSoundRegion::sourcesListSelected(QString val){
 }
 
 void PropertiesSoundRegion::flip(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     Undo::StateBegin();
@@ -180,6 +185,8 @@ void PropertiesSoundRegion::eMaxPlacingDistanceEnabled(QString val){
 }
 
 void PropertiesSoundRegion::bDeleteSelectedEnabled(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     Undo::StateBegin();
@@ -190,6 +197,8 @@ void PropertiesSoundRegion::bDeleteSelectedEnabled(){
 }
 
 void PropertiesSoundRegion::bExpandEnabled(){
+    if(!GuiFunct::requireTrackDbWrite())
+        return;
     if(sobj == NULL)
         return;
     Undo::StateBegin();

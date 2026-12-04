@@ -99,6 +99,8 @@ void HazardObj::load(int x, int y) {
 }
 
 void HazardObj::deleteTrItems(){
+    if(!Game::writeTDB)
+        return;
     TDB* tdb = Game::trackDB;
     TDB* rdb = Game::roadDB;
 
@@ -155,6 +157,8 @@ ErrorMessage* HazardObj::checkForErrors(){
 
 
 void HazardObj::initTrItems(float* tpos){
+    if(!Game::writeTDB)
+        return;
     if(tpos == NULL)
         return;
     int trNodeId = tpos[0];

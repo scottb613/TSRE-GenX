@@ -303,6 +303,8 @@ TrackItemObj::~TrackItemObj() {
 /// EFO dangerous ground here  -- adding a move signalObj TRITEM
 
 void TrackItemObj::translate(float px, float py, float pz){
+    if(!Game::writeTDB)
+        return;
 //    if(pz == 0) 
 //        return;
 //    TDB* tdb = Game::trackDB;

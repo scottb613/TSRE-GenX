@@ -306,7 +306,7 @@ QString SettingsDialog::helpForSetting(const QString& key, const QString& fallba
     if (k == "useonlypositivequaternions") return "Forces saved object rotations to use positive quaternion representations.";
     if (k == "usetdbemptyitems") return "Preserves database numbering by keeping empty TDB items when needed.";
     if (k == "writeenabled") return "Allows route files to be written. Set false for a read-only inspection session.";
-    if (k == "writetdb") return "Writes objects directly to the track database. Set false if you prefer manually adding items with the Z key.";
+    if (k == "writetdb") return "Allows editing and saving the track and road databases. For manual Z editing, enable Write TDB and turn AutoTDB off.";
     if (k == "terrainbrushcolor") return "Default F2 terrain brush color.";
     if (k == "terrainbrushintensity") return "Default F2 brush intensity.";
     if (k == "terrainbrushsize") return "Default F2 brush size.";
@@ -837,7 +837,7 @@ bool SettingsDialog::save(const QString& filename) {
     writeSetting(out, "useOnlyPositiveQuaternions", "false");
     writeSetting(out, "useTdbEmptyItems", "true", "preserve node numbering when deleting TDB items");
     writeSetting(out, "writeEnabled", "true", "set false for read-only");
-    writeSetting(out, "writeTDB", "true", "set false to manually add to TDB via Z key");
+    writeSetting(out, "writeTDB", "true", "enable for database edits, including manual Z edits");
 
     out << "\n\n//// Terrain Editing / F2 Brush Defaults\n\n";
     writeSetting(out, "terrainBrushColor", "#1B2E29", "", true);
