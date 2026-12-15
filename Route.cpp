@@ -2990,6 +2990,61 @@ void Route::setTDB(TDB* tdb, bool road){
     }
 }
 
+QStringList Route::crossingsAffectedByTrackToggle(WorldObj* obj) {
+    TDB::TrackObjectIds selected;
+    QVector<WorldObj*> pending {obj};
+    while(!pending.isEmpty()) {
+        const WorldObj *member = pending.takeLast();
+        if(member == nullptr || member->typeObj != GameObj::worldobj)
+            continue;
+        if(member->typeID == WorldObj::groupobject) {
+            for(WorldObj *child : static_cast<const GroupObj*>(member)->objects)
+                pending.append(child);
+        } else if(member->type == "trackobj" || member->type == "dyntrack") {
+            selected.insert({{static_cast<float>(member->x), -static_cast<float>(member->y)},
+                             static_cast<float>(member->UiD)});
+        }
+    }
+    if(selected.isEmpty())
+        return {};
+
+    QStringList descriptions;
+    for(int dbId = 0; dbId < 2; ++dbId) {
+        const TDB* database = dbId == 0 ? trackDB : roadDB;
+        if(database == nullptr)
+            continue;
+        const auto affected = database->crossingItemsOnTrack(selected);
+        if(affected.isEmpty()) continue;
+        QHash<int, QVector<WorldObj*>> byId;
+        fillWorldObjectsByTrackItemIds(byId, dbId);
+        for(TRitem* item : affected) {
+            const auto objects = byId.constFind(item->trItemId);
+            bool foundCrossing = false;
+            if(objects != byId.constEnd()) {
+                for(const WorldObj* crossing : *objects) {
+                    if(crossing->typeID != WorldObj::levelcr)
+                        continue;
+                    descriptions.append(tr("Crossing UID %1, tile (%2, %3), %4")
+                        .arg(crossing->UiD).arg(crossing->x).arg(-crossing->y)
+                        .arg(crossing->fileName));
+                    foundCrossing = true;
+                }
+            }
+            if(!foundCrossing) {
+                const QString link = dbId == 0 ? tr("TDB") : tr("RDB");
+                const float* location = item->trItemRData;
+                descriptions.append(location
+                    ? tr("%1 crossing link %2, tile (%3, %4)").arg(link).arg(item->trItemId)
+                        .arg(location[3], 0, 'f', 0).arg(location[4], 0, 'f', 0)
+                    : tr("%1 crossing link %2").arg(link).arg(item->trItemId));
+            }
+        }
+    }
+    descriptions.removeDuplicates();
+    descriptions.sort();
+    return descriptions;
+}
+
 void Route::toggleToTDB(WorldObj* obj) {
     if(!Game::writeTDB)
         return;
@@ -3891,7 +3946,10 @@ void Route::save() {
                     double(worldDone+1)/qMax(1,worldCount));
                 ++worldDone;
                 SaveProgress::report(QString("Saving world tile %1, %2...").arg(tTile->x).arg(-tTile->z));
-                if(!tTile->save()) {
+                bool worldPublished = false;
+                const bool tileSaved = tTile->save(&worldPublished);
+                if(worldPublished) emit worldTilePublished(tTile->x, tTile->z);
+                if(!tileSaved) {
                     emit sendMsg("saveError");
                     if(Game::gui)
                         GuiFunct::showEditorStopped(NULL, QObject::tr("Route Save Failed"),

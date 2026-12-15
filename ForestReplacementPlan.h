@@ -13,13 +13,15 @@
 namespace ForestReplacementPlan {
 using TileCoordinate = QPair<int, int>;
 
-inline QString bakeShapeName(int x, int z, int blockX, int blockZ) {
+inline QString bakeShapeName(int x, int z, int blockX, int blockZ, int partNumber = 1) {
     auto signedTile = [](int value) {
         return QString("%1%2").arg(value < 0 ? '-' : '+')
             .arg(std::abs(value), 5, 10, QLatin1Char('0'));
     };
-    return QString("V%1%2-%3%4.s").arg(signedTile(x), signedTile(-z))
+    QString stem = QString("V%1%2-%3%4").arg(signedTile(x), signedTile(-z))
         .arg(blockX).arg(blockZ);
+    if(partNumber > 1) stem += QString("-p%1").arg(partNumber);
+    return stem + ".s";
 }
 
 inline QPainterPath footprint(double centreX, double centreZ,

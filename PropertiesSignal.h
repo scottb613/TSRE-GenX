@@ -46,6 +46,7 @@ signals:
     void hacksToggled(GameObj *selection, QPushButton *button, bool checked);
     
 private:
+    void offsetSignal(float direction);
     QLineEdit name;
     QLineEdit description;
     QCheckBox chFlipShape;

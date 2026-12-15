@@ -39,9 +39,15 @@ int main() {
     entry.shapeFile = "V+00001-00002-01.s";
     check(ForestBakeManifest::upsert(manifest, entry, error), "Create tracked bake");
     check(write(route + "/shapes/" + entry.shapeFile, "tracked"), "Create tracked asset");
+    entry.id += ":p2";
+    entry.shapeFile = "V+00001-00002-01-p2.s";
+    const QString part = route + "/shapes/" + entry.shapeFile;
+    check(ForestBakeManifest::upsert(manifest, entry, error), "Register second part");
+    check(write(part, "part") && write(part + "d", "descriptor"), "Create part assets");
     check(ForestBakeManifest::pruneUnreferenced(route, result, error, nullptr, false),
           "Save still cleans unreferenced tracked bakes");
-    check(result.removedBlocks == 1 && result.removedAssets == 1,
+    check(!QFileInfo::exists(part) && !QFileInfo::exists(part + "d"), "Remove both part assets");
+    check(result.removedBlocks == 2 && result.removedAssets == 3,
           "Remove only tracked bake");
     check(QFileInfo::exists(loose), "Loose asset survives with a manifest too");
     check(!QFileInfo::exists(manifest), "Empty tracked manifest removed");

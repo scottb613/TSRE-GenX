@@ -39,6 +39,7 @@ class ForestBakeSession {
 public:
     bool rememberFile(const QString &path, QString &error);
     bool rollback(QString &error);
+    bool commitPublished(const QString &routePath, const QSet<QString> &shapes, QString &error);
     void commit();
     bool isEmpty() const;
 
@@ -52,8 +53,11 @@ private:
 
 class ForestBakeManifest {
 public:
+    static bool isGeneratedBakeName(const QString &name);
     static bool upsert(const QString &path, const ForestBakeManifestEntry &entry,
                        QString &error);
+    static bool upsertAll(const QString &path, const QVector<ForestBakeManifestEntry> &updates,
+                          QString &error);
     // Ordinary Save passes discoverUntracked=false: loose matching names in
     // a shared shape library are not proof of this route's PolyVeg ownership.
     static bool pruneUnreferenced(const QString &routePath,

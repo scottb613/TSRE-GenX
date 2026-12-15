@@ -346,7 +346,8 @@ private:
     QJsonObject wireSpans;
     QSet<QString> wireUnsavedBakes;
     QSet<QString> polyVegUnsavedBakeShapes;
-    bool polyVegWorldSaveAttempted = false;
+    QSet<QString> polyVegPublishedBakeShapes;
+    bool keepPublishedPolyVegBakeFiles(QString &error);
     bool bakePendingVegetation();
     void purgeDiscardedGeneratedObjects(const QSet<QString> &shapes, bool rawVegetation);
     QString wireRegistryPath, wireSection;

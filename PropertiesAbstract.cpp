@@ -17,6 +17,7 @@
 #include "GuiFunct.h"
 #include "Game.h"
 #include "Route.h"
+#include <QSignalBlocker>
 
 QString PropertiesAbstract::ElevTypeName = "Percent %";
 
@@ -218,8 +219,6 @@ void PropertiesAbstract::pastePREnabled(){
 }
 
 void PropertiesAbstract::transformEnabled(){
-    if(!Route::allowObjectTransform(worldObj))
-        return;
     if(transformButton == NULL)
         return;
 
@@ -232,10 +231,9 @@ void PropertiesAbstract::transformEnabled(){
         return;
     }
 
-    if(worldObj == NULL){
-        transformButton->blockSignals(true);
+    if(worldObj == nullptr || !Route::allowObjectTransform(worldObj)){
+        const QSignalBlocker blocker(transformButton);
         transformButton->setChecked(false);
-        transformButton->blockSignals(false);
         GuiFunct::setEditorPopupButtonActive(transformButton, false);
         return;
     }

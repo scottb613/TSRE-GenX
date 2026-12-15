@@ -13,7 +13,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QElapsedTimer>
-#include <QRegularExpression>
+#include "ForestBakeManifest.h"
 #include <QSet>
 
 namespace {
@@ -55,10 +55,7 @@ bool PolyVegObject::isRawShape(const QString &fileName) {
 }
 
 bool PolyVegObject::isBakeShape(const QString &fileName) {
-    static const QRegularExpression expression(
-        QStringLiteral("^V[+-]\\d{5}[+-]\\d{5}-\\d{2}\\.s$"),
-        QRegularExpression::CaseInsensitiveOption);
-    return expression.match(shapeBaseName(fileName)).hasMatch();
+    return ForestBakeManifest::isGeneratedBakeName(shapeBaseName(fileName));
 }
 
 bool PolyVegObject::isVegetationShape(const QString &fileName, bool generatedRaw) {

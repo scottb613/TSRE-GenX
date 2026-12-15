@@ -80,7 +80,7 @@ public:
     void pushRenderItems(float *  playerT, float* playerW, float* target, float fov, int renderMode);
     void render(float *  playerT, float* playerW, float* target, float fov, int renderMode);
     //void renderWS(float *  playerT, float* playerW, float* target, float fov, int renderMode);
-    bool save();
+    bool save(bool *worldPublished = nullptr);
     void saveToStream(QTextStream &out);
     WorldObj* CheckObj;
     

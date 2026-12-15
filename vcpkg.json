@@ -1,6 +1,6 @@
 {
   "name": "tsrevc",
-  "version-string": "0.25.0",
+  "version-string": "0.26.0",
   "description": "TSRE GenX Qt6 route editor",
   "dependencies": [
     "freeglut"

@@ -22,7 +22,8 @@ bool check(bool condition, const char *message) {
     return false;
 }
 
-bool writeCruciformFixture(const QString &path, bool invalidIndex = false) {
+bool writeCruciformFixture(const QString &path, bool invalidIndex = false,
+                           const QString &texture = QStringLiteral("tree.ace")) {
     QFile file(path);
     if(!file.open(QIODevice::WriteOnly)) return false;
     file.write("\xff\xfe", 2);
@@ -39,7 +40,7 @@ bool writeCruciformFixture(const QString &path, bool invalidIndex = false) {
         << " uv_points ( 8\r\n";
     for(int i = 0; i < 8; ++i)
         out << "  uv_point ( " << (i & 1) << ' ' << ((i >> 1) & 1) << " )\r\n";
-    out << " )\r\n images ( 1 image ( tree.ace ) )\r\n"
+    out << " )\r\n images ( 1 image ( " << texture << " ) )\r\n"
         << " sub_objects ( 1 sub_object ( vertices ( 8\r\n";
     for(int i = 0; i < 8; ++i)
         out << "  vertex ( 00000000 " << i
@@ -99,6 +100,50 @@ int main(int argc, char **argv) {
                     "adjacent terrain patches merge into one 4x4 block");
     passed &= check(blockBaked.patches.front().sourceInstanceCount == 3,
                     "4x4 block retains every source instance");
+
+    // A single block with two materials. Neither material alone fills a part.
+    const QString grass = temporary.filePath("grass.s");
+    const QString tree = temporary.filePath("tree.s");
+    if(!writeCruciformFixture(tree, false, "tree.dds")
+            || !writeCruciformFixture(grass, false, "grass.dds")) return 2;
+    QVector<ForestBakeInstance> dense;
+    for(int i = 0; i < 15001; ++i)
+        dense.append({i % 2 ? grass : tree, -100.0, 100.0, -20.0, 0.0, 1.0});
+    const auto split = ForestPatchBaker::bake(dense, 4);
+    if(!check(split.isValid() && split.patches.size() == 3,
+              "120,008 vertices must produce three complete shapes")) return 1;
+    for(int i = 0; i < 3; ++i) {
+        const auto &part = split.patches[i];
+        const int plants = i < 2 ? 7500 : 1;
+        passed &= check(part.key == split.patches.front().key && part.partNumber == i + 1
+                        && part.sourceInstanceCount == plants
+                        && part.meshes.size() == (i < 2 ? 2 : 1),
+                        "Each part retains its block and whole plants");
+        int vertices = 0;
+        for(const auto &mesh : part.meshes) {
+            passed &= check(mesh.texture == (vertices ? "grass.dds" : "tree.dds")
+                            && mesh.indices.size() == mesh.vertices.size() * 3,
+                            "Material and triangle counts survive splitting");
+            vertices += mesh.vertices.size();
+        }
+        passed &= check(vertices == plants * 8, "Exact shape vertex count");
+        const QString path = temporary.filePath(QString("dense-%1.s").arg(i));
+        if(!check(ForestShapeTextIO::writePatch(path, part, error),
+                  "Dense part should serialize")) return 1;
+        QFile file(path);
+        if(!file.open(QIODevice::ReadOnly)) return 2;
+        QTextStream input(&file);
+        const QString text = input.readAll();
+        passed &= check(text.contains(i < 2 ? "vertex_idxs ( 90000 0 1 2 " : "vertex_idxs ( 24 0 1 2 ")
+                        && (i == 2 || (text.contains("vertex_idxs ( 90000 30000 30001 30002 ")
+                                       && text.contains(" 59999 59998 59996 ) normal_idxs"))),
+                        "Serialized material indices restart in each part and end below 60000");
+    }
+    ForestBakedPatch oversized = split.patches.front();
+    oversized.meshes += split.patches.back().meshes;
+    passed &= check(!ForestShapeTextIO::writePatch(temporary.filePath("unsafe.s"), oversized, error),
+                    "Writer rejects an unsplit 60,008-vertex shape");
+    error.clear();
 
     QVector<ForestBakeInstance> invalidInstances = instances;
     invalidInstances.append({sourcePath,

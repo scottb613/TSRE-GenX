@@ -31,6 +31,12 @@ int main(int argc, char **argv) {
     bool ok = true;
     ok &= check(bakeShapeName(-3, 4, 1, 2) == "V-00003-00004-12.s",
         "Bake filenames must retain the existing tile and world-Z convention");
+    ok &= check(bakeShapeName(-3, 4, 1, 2, 2) == "V-00003-00004-12-p2.s"
+        && ForestBakeManifest::isGeneratedBakeName(bakeShapeName(-3, 4, 1, 2, 10))
+        && !ForestBakeManifest::isGeneratedBakeName("V-00003-00004-12-p1.s")
+        && !ForestBakeManifest::isGeneratedBakeName("V-00003-00004-12-p02.s")
+        && !ForestBakeManifest::isGeneratedBakeName("../V-00003-00004-12-p2.s"),
+        "Split bake names are distinct, canonical and local");
     QVector<QPainterPath> groups;
     merge(groups, footprint(0, 0, 100, 100, 0));
     merge(groups, footprint(150, 0, 100, 100, 0));

@@ -245,6 +245,7 @@ ForestPatchBakeResult ForestPatchBaker::bake(const QVector<ForestBakeInstance> &
         for(const ForestBakeInstance &instance : group.value()) patch.originY += instance.y;
         patch.originY /= static_cast<double>(group.value().size());
         QHash<QString, int> meshByTexture;
+        int partVertices = 0;
         for(const ForestBakeInstance &instance : group.value()) {
             if(progress && (processed % 128 == 0)
                     && !progress(processed, instances.size())) {
@@ -261,6 +262,12 @@ ForestPatchBakeResult ForestPatchBaker::bake(const QVector<ForestBakeInstance> &
                 templates.insert(instance.shapePath, source);
             }
             const ForestShapeMesh &source = templates[instance.shapePath];
+            if(source.vertices.size() > MaxShapeVertices) {
+                result.errors.append("A single plant exceeds the 60,000-vertex bake limit: "
+                                     + instance.shapePath);
+                result.patches.clear();
+                return result;
+            }
             const double yaw = instance.yawDegrees*M_PI/180.0;
             const double c = std::cos(yaw), s = std::sin(yaw);
             QVector<ForestShapeVertex> transformed;
@@ -294,6 +301,17 @@ ForestPatchBakeResult ForestPatchBaker::bake(const QVector<ForestBakeInstance> &
                     + instance.shapePath);
                 continue;
             }
+            // Keep the block origin for every part so transforms stay identical.
+            // Restart both texture grouping and vertex offsets at a whole plant.
+            if(partVertices + transformed.size() > MaxShapeVertices) {
+                result.patches.append(patch);
+                patch.meshes.clear();
+                patch.sourceInstanceCount = 0;
+                ++patch.partNumber;
+                meshByTexture.clear();
+                partVertices = 0;
+            }
+            partVertices += static_cast<int>(transformed.size());
             int meshIndex = meshByTexture.value(source.texture, -1);
             if(meshIndex < 0) {
                 meshIndex = patch.meshes.size(); meshByTexture.insert(source.texture, meshIndex);
@@ -338,7 +356,7 @@ bool ForestShapeTextIO::writePatch(const QString &path,
         }
         vertexTotal += mesh.vertices.size();
         indexTotal += mesh.indices.size();
-        if(vertexTotal > std::numeric_limits<int>::max()
+        if(vertexTotal > ForestPatchBaker::MaxShapeVertices
                 || indexTotal > std::numeric_limits<int>::max()) {
             error = "Baked patch exceeds the supported shape-size limit.";
             return false;

@@ -853,7 +853,8 @@ void Tile::saveToStream(QTextStream &out){
 }
 
 /// EFO Saving out the World file W aka Tile
-bool Tile::save() {
+bool Tile::save(bool *worldPublished) {
+    if(worldPublished) *worldPublished = false;
     for(const auto &entry : obiekty) {
         const WorldObj *object = entry.second;
         if(object && object->loaded && object->polyVegRaw) {
@@ -925,6 +926,7 @@ bool Tile::save() {
         qWarning() << "Unable to publish world tile" << path << file.errorString();
         return false;
     }
+    if(worldPublished) *worldPublished = true;
     return saveWS();
 }
 

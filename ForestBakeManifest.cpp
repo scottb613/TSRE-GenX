@@ -157,13 +157,11 @@ bool WorldCleanupValidation::decodeWorldFile(const QByteArray &input, QString &t
     return !decoder.hasError() && WorldCleanupValidation::completeTextWorld(text);
 }
 
-namespace {
-bool isGeneratedBakeName(const QString &name) {
+bool ForestBakeManifest::isGeneratedBakeName(const QString &name) {
     static const QRegularExpression pattern(
-        QStringLiteral("^V[+-]\\d{5}[+-]\\d{5}-\\d{2}\\.s$"),
+        QStringLiteral("^V[+-]\\d{5}[+-]\\d{5}-\\d{2}(?:-p(?:[2-9]|[1-9][0-9]+))?\\.s\\z"),
         QRegularExpression::CaseInsensitiveOption);
     return QFileInfo(name).fileName() == name && pattern.match(name).hasMatch();
-}
 }
 
 bool ForestBakeSession::rememberFile(const QString &path, QString &error) {
@@ -224,6 +222,67 @@ bool ForestBakeSession::rollback(QString &error) {
     return true;
 }
 
+bool ForestBakeSession::commitPublished(const QString &routePath,
+                                        const QSet<QString> &shapes, QString &error) {
+    if(shapes.isEmpty()) return true;
+    const QString manifestPath = QDir::cleanPath(routePath + "/OpenRails/forest-bakes.json");
+    auto snapshot = files.find(manifestPath);
+    if(snapshot != files.end()) {
+        QFile live(manifestPath);
+        QJsonObject current;
+        if(live.exists()) {
+            if(!live.open(QIODevice::ReadOnly)) {
+                error = live.errorString();
+                return false;
+            }
+            const auto document = QJsonDocument::fromJson(live.readAll());
+            if(live.error() != QFileDevice::NoError || !document.isObject()) {
+                error = "Unable to read published PolyVeg manifest: " + manifestPath;
+                return false;
+            }
+            current = document.object();
+        }
+        const auto original = QJsonDocument::fromJson(snapshot->contents);
+        if(snapshot->existed && !original.isObject()) {
+            error = "Unable to read the saved PolyVeg manifest snapshot: " + manifestPath;
+            return false;
+        }
+
+        QSet<QString> pending;
+        for(auto file = files.cbegin(); file != files.cend(); ++file) {
+            const QString name = QFileInfo(file.key()).fileName().toLower();
+            if(ForestBakeManifest::isGeneratedBakeName(name) && !shapes.contains(name))
+                pending.insert(name);
+        }
+        QJsonObject baseline = original.object();
+        QJsonArray merged;
+        for(const auto &value : current["blocks"].toArray())
+            if(!pending.contains(value.toObject()["shapeFile"].toString().toLower()))
+                merged.append(value);
+        for(const auto &value : baseline["blocks"].toArray())
+            if(pending.contains(value.toObject()["shapeFile"].toString().toLower()))
+                merged.append(value);
+
+        if(snapshot->existed || !merged.isEmpty()) {
+            if(!baseline.contains("version")) baseline["version"] = 1;
+            baseline["blocks"] = merged;
+            snapshot->existed = true;
+            snapshot->contents = QJsonDocument(baseline).toJson(QJsonDocument::Indented);
+        }
+    }
+
+    for(auto file = files.begin(); file != files.end();) {
+        const QFileInfo info(file.key());
+        const QString name = info.fileName().toLower();
+        const QString shape = name.endsWith(".sd") ? name.chopped(1) : name;
+        if(shapes.contains(shape))
+            file = files.erase(file);
+        else
+            ++file;
+    }
+    return true;
+}
+
 void ForestBakeSession::commit() {
     files.clear();
 }
@@ -235,6 +294,14 @@ bool ForestBakeSession::isEmpty() const {
 bool ForestBakeManifest::upsert(const QString &path,
                                 const ForestBakeManifestEntry &entry,
                                 QString &error) {
+    return upsertAll(path, {entry}, error);
+}
+
+bool ForestBakeManifest::upsertAll(const QString &path,
+                                   const QVector<ForestBakeManifestEntry> &updates,
+                                   QString &error) {
+    error.clear();
+    if(updates.isEmpty()) return true;
     QJsonObject root;
     QFile existing(path);
     if(existing.exists()) {
@@ -255,15 +322,18 @@ bool ForestBakeManifest::upsert(const QString &path,
     }
 
     QJsonArray entries = root["blocks"].toArray();
-    bool replaced = false;
-    for(qsizetype i = 0; i < entries.size(); ++i) {
-        if(entries[i].toObject()["id"].toString() == entry.id) {
-            entries[i] = entryObject(entry);
-            replaced = true;
-            break;
+    QHash<QString, qsizetype> indexById;
+    for(qsizetype i = entries.size(); i > 0; --i)
+        indexById.insert(entries[i - 1].toObject()["id"].toString(), i - 1);
+    for(const auto &entry : updates) {
+        const auto found = indexById.constFind(entry.id);
+        if(found != indexById.constEnd()) {
+            entries[*found] = entryObject(entry);
+        } else {
+            indexById.insert(entry.id, entries.size());
+            entries.append(entryObject(entry));
         }
     }
-    if(!replaced) entries.append(entryObject(entry));
     root["blocks"] = entries;
 
     QSaveFile output(path);

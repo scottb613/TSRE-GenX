@@ -12,6 +12,7 @@
 #include "TrackDbFormatValidator.h"
 #include "RouteFrameProfile.h"
 #include <QDebug>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
@@ -2604,6 +2605,66 @@ void TDB::fillTrackAngles(int x, int z, int UiD, QMap<int, float>& angles){
                     }
             }
         }
+}
+
+QVector<TRitem*> TDB::crossingItemsOnTrack(const TrackObjectIds &objects) const {
+    QVector<TRitem*> crossings;
+    QSet<TRitem*> seen;
+    for(const auto &entry : trackNodes) {
+        const TRnode* node = entry.second;
+        if(node == nullptr || node->typ != 1 || node->iTri == 0)
+            continue;
+
+        int lastAffectedSection = node->iTrv - 1;
+        for(; lastAffectedSection >= 0; --lastAffectedSection) {
+            const auto &section = node->trVectorSection[lastAffectedSection].param;
+            if(objects.contains({{section[2], section[3]}, section[4]}))
+                break;
+        }
+        if(lastAffectedSection < 0) continue;
+
+        QVector<QPair<float, float>> affectedRanges;
+        float start = 0;
+        bool lengthKnown = true;
+        bool unknownRange = false;
+        for(int i = 0; i <= lastAffectedSection; ++i) {
+            const auto &section = node->trVectorSection[i].param;
+            const auto definition = tsection->sekcja.find(static_cast<int>(section[0]));
+            const bool hasLength = definition != tsection->sekcja.end() && definition->second;
+            const float end = start + (hasLength ? definition->second->getDlugosc() : 0.0f);
+            lengthKnown = lengthKnown && hasLength;
+            if(objects.contains({{section[2], section[3]}, section[4]})) {
+                if(!lengthKnown || node->iTrv == 1) {
+                    unknownRange = true;
+                    break;
+                }
+                affectedRanges.append({start, end});
+            }
+            start = end;
+        }
+        if(!unknownRange && affectedRanges.isEmpty())
+            continue;
+
+        for(int i = 0; i < node->iTri; ++i) {
+            const auto found = trackItems.find(node->trItemRef[i]);
+            if(found == trackItems.end() || found->second == nullptr)
+                continue;
+            TRitem *item = found->second;
+            if(item->type != "levelcritem" || seen.contains(item))
+                continue;
+
+            const float position = item->getTrackPosition();
+            // Warn on either side of a section boundary.
+            if(unknownRange || std::any_of(affectedRanges.cbegin(), affectedRanges.cend(),
+                   [position](const auto &range) {
+                       return position >= range.first && position <= range.second;
+                   })) {
+                seen.insert(item);
+                crossings.append(item);
+            }
+        }
+    }
+    return crossings;
 }
 
 bool TDB::ifTrackExist(int x, int y, int UiD) const{

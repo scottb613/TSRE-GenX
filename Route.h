@@ -179,6 +179,7 @@ public:
     void deleteTDBTree(WorldObj* obj);
     void fixTDBVectorElevation(WorldObj* obj);
     void deleteTDBVector(WorldObj* obj);
+    QStringList crossingsAffectedByTrackToggle(WorldObj* obj);
     void toggleToTDB(WorldObj* obj);
     void addToTDBIfNotExist(WorldObj* obj);
     void addToTDB(WorldObj* obj);
@@ -221,6 +222,7 @@ public:
 
     
 signals:
+    void worldTilePublished(int x, int z);
     void objectSelected(GameObj* obj);
     void objectSelected(QVector<GameObj*> obj);
     void sendMsg(QString val);

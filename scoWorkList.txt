@@ -1,6 +1,18 @@
-TSRE GenX v0.25 Feature Summary
+TSRE GenX v0.26 Feature Summary
 
-## New in v0.25
+## New in v0.26
+
+- **Dense PolyVeg bakes.** Bake splits a 4-by-4 terrain patch block into
+  shapes of at most 60,000 vertices for Open Rails. Each plant stays whole.
+  Clear Bake includes all parts on the tile. Existing shapes stay unchanged.
+
+- **Bake placement and recovery.** Baked shapes keep their original positions.
+  Partial saves preserve bakes for world tiles already written.
+- **Database-backed transforms.** Write TDB protects registered switches,
+  track, roads and interactives from placement and rotation edits.
+- **Crossing protection.** Z warns before a cut can disconnect a crossing.
+
+## Complete GenX Feature Summary Through v0.25
 
 ### Route editing and recovery
 
@@ -8,7 +20,7 @@ TSRE GenX v0.25 Feature Summary
   track and road databases, including database-backed interactives. Blocked
   commands play the editor error buzzer when sounds are enabled.
 - **Manual track editing.** With Write TDB on and AutoTDB off, press Z to add
-  or remove selected track or road. The F7 Control Panel cycles the database
+  or remove selected track or road. The Control Panel (Ctrl+F1) cycles the database
   modes and prevents disabling writes while database edits are pending.
 - **Open Rails turntables.** Setup suggests dimensions for more turntable
   shapes and lets you review the pivot, diameter and optional rotation limit.
@@ -17,7 +29,7 @@ TSRE GenX v0.25 Feature Summary
 
 - **Route jumps.** The completion chirp plays after the first destination frame.
 
-## Complete GenX Feature Summary Through v0.24
+### Earlier GenX updates through v0.24
 
 ### Route editing and recovery
 

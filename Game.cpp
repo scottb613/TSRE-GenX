@@ -43,7 +43,7 @@
 //////// Version
 //////////////////////////////////
 
-QString Game::AppVersion = "v0.25";  // over-ride from main.cpp
+QString Game::AppVersion = "v0.26";  // over-ride from main.cpp
 
 
 bool Game::ServerMode = false;

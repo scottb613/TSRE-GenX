@@ -8,6 +8,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
@@ -315,6 +316,53 @@ int main(int argc, char **argv) {
     passed &= check(ForestBakeManifest::pruneUnreferenced(emptyRoute, emptyResult, error, nullptr, false)
             && emptyResult.removedManifest && !QFileInfo::exists(emptyManifest),
         "Save cleanup must remove a residual empty registry after the final bake is cleared");
+    const QString partialRoute = temporary.path() + "/partial";
+    passed &= check(QDir().mkpath(partialRoute + "/OpenRails")
+                 && QDir().mkpath(partialRoute + "/shapes"), "Create partial-save fixture");
+    const QString partialManifest = partialRoute + "/OpenRails/forest-bakes.json";
+    ForestBakeManifestEntry saved;
+    saved.id = "saved";
+    saved.shapeFile = "V+00001+00000-00-p2.s";
+    ForestBakeManifestEntry pending;
+    pending.id = "pending";
+    pending.shapeFile = "V+00002+00000-00-p2.s";
+    const QString savedPath = partialRoute + "/shapes/" + saved.shapeFile;
+    const QString pendingPath = partialRoute + "/shapes/" + pending.shapeFile;
+    auto writeShape = [](const QString &path, const QByteArray &bytes) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+    };
+    auto readFile = [](const QString &path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+    };
+    passed &= check(ForestBakeManifest::upsertAll(partialManifest, {saved, pending}, error)
+                 && writeShape(savedPath, "old saved") && writeShape(pendingPath, "old pending"),
+                    "Set up two previously saved bakes");
+    ForestBakeSession partialSaveSession;
+    passed &= check(partialSaveSession.rememberFile(partialManifest, error)
+                 && partialSaveSession.rememberFile(savedPath, error) && partialSaveSession.rememberFile(pendingPath, error)
+                 && partialSaveSession.rememberFile(savedPath + "d", error)
+                 && partialSaveSession.rememberFile(pendingPath + "d", error),
+                    "Snapshot previous assets and manifest");
+    saved.positionY = 12;
+    pending.positionY = 34;
+    passed &= check(ForestBakeManifest::upsertAll(partialManifest, {saved, pending}, error)
+                 && writeShape(savedPath, "new saved") && writeShape(pendingPath, "new pending")
+                 && touch(savedPath + "d") && touch(pendingPath + "d"),
+                    "Replace both bakes with one manifest update");
+    passed &= check(partialSaveSession.commitPublished(partialRoute, {saved.shapeFile.toLower()}, error)
+                 && partialSaveSession.rollback(error), "Keep the published bake and discard the pending bake");
+    passed &= check(readFile(savedPath) == "new saved" && readFile(pendingPath) == "old pending"
+                 && QFileInfo::exists(savedPath + "d") && !QFileInfo::exists(pendingPath + "d"),
+                    "Preserve only the published shape and descriptor");
+    QHash<QString, double> restoredHeights;
+    const auto rows = QJsonDocument::fromJson(readFile(partialManifest)).object()["blocks"].toArray();
+    for(const auto &row : rows)
+        restoredHeights.insert(row.toObject()["id"].toString(), row.toObject()["positionY"].toDouble());
+    passed &= check(restoredHeights.size() == 2 && restoredHeights.value("saved") == 12
+                 && restoredHeights.value("pending") == 0,
+                    "Keep the published manifest entry and restore the pending entry");
     if(passed) std::cout << "Forest bake manifest prune probe passed.\n";
     return passed ? 0 : 1;
 }

@@ -358,75 +358,34 @@ void PropertiesSignal::updateObj(GameObj* obj){
     
 }
 
-void PropertiesSignal::shiftSignal()
-{
-    if(sobj == NULL)
-        return;
-    Undo::StateBegin();
-    Undo::PushGameObjData(worldObj);
-    Undo::PushTrackDB(Game::trackDB);
-    sobj->flip(chFlipShape.isChecked());
-
-    if(Game::sigOffset)
-    {       
-            if(Game::debugOutput)  qDebug() << "Filename: " << sobj->fileName.toLower() ;
-
-            if(Game::debugOutput)  qDebug() << __FILE__ << " " << __LINE__ << ":" <<"1:P "<<sobj->firstPosition[0]<<" "<<sobj->firstPosition[1]<<" "<<sobj->firstPosition[2]<<" Q" <<sobj->qDirection[1]<<" "<<sobj->qDirection[3] ;            
-            float thisOffset = 0;
-            if(sobj->fileName.toLower().contains("gantry") == false) thisOffset = Game::sigOffset;
-                
-            sobj->position[0] = sobj->firstPosition[0];   /// (reset to the TrItemObj coordinates)
-            // sobj->position[1] = sobj->firstPosition[1];
-            sobj->position[2] = sobj->firstPosition[2];
-            float pos[3];
-            
-            pos[0] = -thisOffset;
-            pos[1] = 0;
-            pos[2] = 0;
-            /// comment this out for the rotation
-            Vec3::transformQuat((float*)pos, (float*)pos, (float*)sobj->qDirection);
-            sobj->translate(pos[0], pos[1], pos[2]);
-            sobj->modified = true;
-            sobj->setMartix(); 
-            if(Game::debugOutput)  qDebug() << __FILE__ << " " << __LINE__ << ":" <<"2:P "<<sobj->position[0]<<" "<<sobj->position[1]<<" "<<sobj->position[2]<<" Q" <<sobj->qDirection[1]<<" "<<sobj->qDirection[3] ;                        
-    }
-
-    Undo::StateEnd();
+void PropertiesSignal::shiftSignal() {
+    offsetSignal(-1.0f);
 }
 
-void PropertiesSignal::flipSignal(){
-    if(!GuiFunct::requireTrackDbWrite())
+void PropertiesSignal::flipSignal() {
+    offsetSignal(1.0f);
+}
+
+void PropertiesSignal::offsetSignal(float direction) {
+    if(sobj == nullptr || !GuiFunct::requireTrackDbWrite())
         return;
-    if(sobj == NULL)
-        return;
+
     Undo::StateBegin();
     Undo::PushGameObjData(worldObj);
     Undo::PushTrackDB(Game::trackDB);
     sobj->flip(chFlipShape.isChecked());
 
-    if(Game::sigOffset)
-    {       
-            if(Game::debugOutput)  qDebug() << "Filename: " << sobj->fileName.toLower() ;
-
-            if(Game::debugOutput)  qDebug() << __FILE__ << " " << __LINE__ << ":" <<"1:P "<<sobj->firstPosition[0]<<" "<<sobj->firstPosition[1]<<" "<<sobj->firstPosition[2]<<" Q" <<sobj->qDirection[1]<<" "<<sobj->qDirection[3] ;            
-            float thisOffset = 0;
-            if(sobj->fileName.toLower().contains("gantry") == false) thisOffset = Game::sigOffset;
-                
-            sobj->position[0] = sobj->firstPosition[0];   /// (reset to the TrItemObj coordinates)
-            // sobj->position[1] = sobj->firstPosition[1];
-            sobj->position[2] = sobj->firstPosition[2];
-            float pos[3];
-            
-            pos[0] = thisOffset;
-            pos[1] = 0;
-            pos[2] = 0;
-            Vec3::transformQuat((float*)pos, (float*)pos, (float*)sobj->qDirection);
-            sobj->translate(pos[0], pos[1], pos[2]);
-            sobj->modified = true;
-            sobj->setMartix(); 
-            if(Game::debugOutput)  qDebug() << __FILE__ << " " << __LINE__ << ":" <<"2:P "<<sobj->position[0]<<" "<<sobj->position[1]<<" "<<sobj->position[2]<<" Q" <<sobj->qDirection[1]<<" "<<sobj->qDirection[3] ;                        
+    if(Game::sigOffset) {
+        const float offset = sobj->fileName.contains("gantry", Qt::CaseInsensitive)
+            ? 0.0f : direction * Game::sigOffset;
+        sobj->position[0] = sobj->firstPosition[0];
+        sobj->position[2] = sobj->firstPosition[2];
+        float position[3] {offset, 0.0f, 0.0f};
+        Vec3::transformQuat(position, position, sobj->qDirection);
+        sobj->translate(position[0], position[1], position[2]);
+        sobj->modified = true;
+        sobj->setMartix();
     }
-
     Undo::StateEnd();
 }
 

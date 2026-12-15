@@ -114,6 +114,11 @@ int main(int argc, char **argv) {
     }
 
     const ForestPatchBakeResult result = ForestPatchBaker::bake(instances, 4);
+    if(result.isValid() && result.patches.size() > 1) {
+        std::cerr << "This single-output tool cannot write a multipart bake. "
+                     "Use Bake Tile in GenX to create all parts.\n";
+        return 1;
+    }
     if(!result.isValid() || result.patches.size() != 1) {
         std::cerr << "Patch bake failed: " << result.errors.join("; ").toStdString() << '\n';
         return 1;

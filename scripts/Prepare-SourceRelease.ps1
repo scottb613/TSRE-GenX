@@ -162,6 +162,18 @@ $publicVcpkg = [IO.File]::ReadAllText($publicVcpkgPath).Replace(
 )
 [IO.File]::WriteAllText($publicVcpkgPath, $publicVcpkg, [Text.UTF8Encoding]::new($false))
 
+# Development-only header paths must resolve in the flattened checkout.
+$publicTests = Join-Path $destinationPath 'tests'
+foreach ($probe in Get-ChildItem -LiteralPath $publicTests -File -Filter '*.cpp') {
+    $original = [IO.File]::ReadAllText($probe.FullName)
+    $flattened = [regex]::Replace(
+        $original, '(?m)^(#include\s+")(?:\.\./)?TSREvcWIP/', '$1../'
+    )
+    if ($flattened -cne $original) {
+        [IO.File]::WriteAllText($probe.FullName, $flattened, [Text.UTF8Encoding]::new($false))
+    }
+}
+
 $testsReadmePath = Join-Path $destinationPath 'tests\README.md'
 if (Test-Path -LiteralPath $testsReadmePath -PathType Leaf) {
     $testsReadme = [IO.File]::ReadAllText($testsReadmePath).Replace(
@@ -194,6 +206,16 @@ $docsDestination = Join-Path $destinationPath 'Docs'
 New-Item -ItemType Directory -Force -Path $docsDestination | Out-Null
 Get-ChildItem -Force -LiteralPath $releaseCopy | ForEach-Object {
     Copy-Item -Recurse -Force -LiteralPath $_.FullName -Destination $docsDestination
+}
+
+# Previously published versioned notes and matrices are immutable.
+$olderDocuments = @(& git -C $destinationPath ls-tree -r --name-only HEAD -- Docs |
+    Where-Object { $_ -match '^Docs/(RELEASE-NOTES|TEST-MATRIX)-v\d+\.\d+\.md$' -and
+        $_ -notmatch "-$([regex]::Escape($Version))\.md$" })
+if ($LASTEXITCODE -ne 0) { throw 'Unable to enumerate previous release documents.' }
+if ($olderDocuments.Count -gt 0) {
+    & git -C $destinationPath restore --source HEAD --worktree -- @olderDocuments
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to restore previous release documents.' }
 }
 
 foreach ($document in @(
@@ -272,6 +294,11 @@ if ($Stage) {
     $ErrorActionPreference = $previousErrorActionPreference
     if ($addExitCode -ne 0) {
         throw 'Unable to stage the public source export.'
+    }
+    if ($olderDocuments.Count -gt 0) {
+        # Preserve exact historical blobs even if checkout filters changed.
+        & git -C $destinationPath restore --source HEAD --staged --worktree -- @olderDocuments
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to retain exact previous release documents.' }
     }
     & git -C $destinationPath diff --cached --check
     if ($LASTEXITCODE -ne 0) {

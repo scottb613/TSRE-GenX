@@ -771,9 +771,9 @@ bool RouteEditorGLWidget::initRoute(){
     clearPolyVegCorridor();
     wireSpans = QJsonObject();
     wireUnsavedBakes.clear();
-    polyVegUnsavedBakeShapes.clear();
-    polyVegWorldSaveAttempted = false;
     polyVegBakeSession.commit();
+    polyVegUnsavedBakeShapes.clear();
+    polyVegPublishedBakeShapes.clear();
     wireRegistryPath.clear();
     wireSection.clear();
     wireRegistryReady = false;
@@ -2493,26 +2493,33 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
                 else
                     pickObjRotForPlacement();
                 break;
-            case Qt::Key_Z:
+            case Qt::Key_Z: {
+                if(event->isAutoRepeat() || selectedObj == nullptr
+                        || selectedObj->typeObj != GameObj::worldobj)
+                    break;
                 if(!Game::writeTDB) {
                     GuiFunct::showEditorStopped(this, tr("Write TDB is off"),
                         tr("Enable Write TDB to add or remove track manually."), true);
                     break;
                 }
-                //route->refreshObj(selectedWorldObj);
-                //route->trackDB->setDefaultEnd(0);
-                //route->addToTDB(selectedWorldObj, (float*)&lastNewObjPosT, (float*)&selectedWorldObj->position);
+                WorldObj* object = static_cast<WorldObj*>(selectedObj);
+                const QStringList crossings = route->crossingsAffectedByTrackToggle(object);
+                if(!crossings.isEmpty() && !GuiFunct::confirmDestructiveAction(
+                        this, tr("Cut Track or Road at a Crossing"),
+                        tr("This cut may disconnect the following crossings:\n\n%1\n\nContinue with the cut?")
+                            .arg(crossings.join('\n'))))
+                    break;
+
                 Undo::StateBegin();
                 Undo::PushTrackDB(Game::trackDB, false);
                 Undo::PushTrackDB(Game::roadDB, true);
-                route->toggleToTDB((WorldObj*)selectedObj);
+                route->toggleToTDB(object);
                 Undo::StateEnd();
-                // EFO keep object selected
-                // next three lines commented out
-                 if (selectedObj != NULL) selectedObj->unselect();
-                 lastSelectedObj = selectedObj;
-                 setSelectedObj(NULL);
+                object->unselect();
+                lastSelectedObj = selectedObj;
+                setSelectedObj(nullptr);
                 break;
+            }
             case Qt::Key_X:
                 if (selectedObj == NULL)
                     return;
@@ -6662,6 +6669,12 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
             || Game::serverClient)
         return false;
 
+    QString recoveryError;
+    if(!keepPublishedPolyVegBakeFiles(recoveryError)) {
+        GuiFunct::showEditorStopped(this, "PolyVeg Save Recovery", recoveryError);
+        return false;
+    }
+
     int tileX = static_cast<int>(camera->pozT[0]);
     int tileZ = static_cast<int>(camera->pozT[1]);
     if(clickedTile) {
@@ -6757,30 +6770,55 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
                                    : baked.errors.join("\n"));
         return false;
     }
+    const QString manifestPath = routePath + "/OpenRails/forest-bakes.json";
+    QSet<QString> reusableParts;
+    bool checkedManifest = false;
     QStringList outputNames;
     for(const ForestBakedPatch &patch : baked.patches) {
         const QString name = ForestReplacementPlan::bakeShapeName(
-            tileX, tileZ, patch.key.patchX, patch.key.patchZ);
+            tileX, tileZ, patch.key.patchX, patch.key.patchZ, patch.partNumber);
+        // Extra parts are unknown to the legacy 4x4 replacement preflight.
+        // Check both files before writing any part of this tile.
+        if(patch.partNumber > 1
+                && (QFileInfo::exists(shapesPath + "/" + name)
+                    || QFileInfo::exists(shapesPath + "/" + QFileInfo(name).completeBaseName() + ".sd"))) {
+            // Clear and rebake before Save can legitimately reuse tracked parts.
+            if(!checkedManifest && !polyVegReplacementFiles) {
+                checkedManifest = true;
+                QFile manifest(manifestPath);
+                if(manifest.open(QIODevice::ReadOnly)) {
+                    const auto entries = QJsonDocument::fromJson(manifest.readAll()).object()["blocks"].toArray();
+                    for(const auto &value : entries)
+                        reusableParts.insert(value.toObject()["shapeFile"].toString().toLower());
+                }
+            }
+            if(!reusableParts.contains(name.toLower())) {
+                if(!polyVegBatchBake) singleBakeDialog.close();
+                GuiFunct::showEditorStopped(this, "Bake PolyVeg Tile",
+                    "An extra bake shape or its descriptor already exists. Check the file before retrying.\n\n"
+                    + name);
+                return false;
+            }
+        }
         outputNames.append(name);
     }
 
     QString error;
     QStringList generatedFiles;
     ForestBakeSession operationFiles;
-    const QString manifestPath = routePath + "/OpenRails/forest-bakes.json";
     for(const QString &outputName : outputNames) {
         generatedFiles.append(shapesPath + '/' + outputName);
         generatedFiles.append(shapesPath + '/'
             + QFileInfo(outputName).completeBaseName() + ".sd");
     }
-    for(const QString &name : outputNames) polyVegUnsavedBakeShapes.insert(name.toLower());
+    auto nextSession = polyVegBakeSession;
     QStringList transactionFiles = generatedFiles;
     transactionFiles.append(manifestPath);
     for(const QString &path : transactionFiles) {
         if((polyVegReplacementFiles != nullptr
                 && !polyVegReplacementFiles->rememberFile(path, error))
                 || !operationFiles.rememberFile(path, error)
-                || !polyVegBakeSession.rememberFile(path, error)) {
+                || !nextSession.rememberFile(path, error)) {
             if(!polyVegBatchBake)
                 singleBakeDialog.close();
             GuiFunct::showEditorStopped(this, "Bake PolyVeg Tile", error);
@@ -6788,18 +6826,29 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         }
     }
 
+    const auto previousSession = polyVegBakeSession;
+    polyVegBakeSession = std::move(nextSession);
+    auto rollbackBake = [&](QString &rollbackError) {
+        if(operationFiles.rollback(rollbackError)) {
+            polyVegBakeSession = previousSession;
+            return true;
+        }
+        for(const QString &name : outputNames) polyVegUnsavedBakeShapes.insert(name.toLower());
+        return false;
+    };
+
     for(int index = 0; index < baked.patches.size(); ++index) {
         const QString shapePath = shapesPath + '/' + outputNames[index];
         if(routeSaveBusy) {
             SaveProgress::set(0.55 + 0.30*index/baked.patches.size());
-            SaveProgress::report(QString("Writing PolyVeg block %1 of %2...")
+            SaveProgress::report(QString("Writing PolyVeg shape %1 of %2...")
                 .arg(index+1).arg(baked.patches.size()));
         }
         const std::function<bool()> continueWriting = (routeSaveBusy || forestReplacementBakeProgress)
             ? std::function<bool()>([&]() {
                 if(routeSaveBusy) {
                     SaveProgress::set(0.55 + 0.30*index/baked.patches.size());
-                    SaveProgress::report(QString("Writing PolyVeg block %1 of %2...")
+                    SaveProgress::report(QString("Writing PolyVeg shape %1 of %2...")
                         .arg(index+1).arg(baked.patches.size()));
                 }
                 return !forestReplacementBakeProgress
@@ -6808,7 +6857,7 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         if(!ForestShapeTextIO::writePatch(shapePath, baked.patches[index], error, continueWriting)
                 || !ForestShapeTextIO::writeDescriptor(shapePath, error)) {
             QString rollbackError;
-            if(!operationFiles.rollback(rollbackError))
+            if(!rollbackBake(rollbackError))
                 error += "\n\n" + rollbackError;
             if(!polyVegBatchBake)
                 singleBakeDialog.close();
@@ -6823,15 +6872,14 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
     for(const QString &outputName : outputNames)
         currentShapeLib->reloadShapeIfCached(shapesPath + '/' + outputName);
 
-    Undo::StateBegin();
-    int placedBlocks = 0;
+    const bool tileWasModified = worldTile->isModified();
     QVector<WorldObj*> placedBakeObjects;
     placedBakeObjects.reserve(baked.patches.size());
     for(int index = 0; index < baked.patches.size(); ++index) {
         const ForestBakedPatch &patch = baked.patches[index];
         if(routeSaveBusy) {
             SaveProgress::set(0.85 + 0.10*index/baked.patches.size());
-            SaveProgress::report(QString("Placing PolyVeg block %1 of %2...")
+            SaveProgress::report(QString("Placing PolyVeg shape %1 of %2...")
                 .arg(index+1).arg(baked.patches.size()));
         }
         const float worldFilePositionZ = static_cast<float>(
@@ -6847,34 +6895,34 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         reference.type = "static";
         reference.clas = "Baked Vegetation";
         reference.filename.append(outputNames[index]);
-        WorldObj *placed = route->placeObject(
-            tileX, tileZ, position, rotation, 0.0f, &reference);
-        if(placed == NULL) continue;
+        // Keep the baked origin and rotation independent of manual placement.
+        WorldObj *placed = worldTile->placeObject(position, rotation, &reference);
+        if(placed == nullptr) break;
         placedBakeObjects.append(placed);
-        ++placedBlocks;
     }
-    Undo::StateEnd();
+    const auto placedBlocks = placedBakeObjects.size();
     if(placedBlocks != baked.patches.size()) {
-        Undo::UndoLast();
         worldTile->purgeObjects(placedBakeObjects);
+        if(!tileWasModified) worldTile->setModified(false);
         QString rollbackError;
-        operationFiles.rollback(rollbackError);
+        rollbackBake(rollbackError);
         if(!polyVegBatchBake)
             singleBakeDialog.close();
         GuiFunct::showEditorStopped(this, "Bake PolyVeg Tile",
-            QString("The baked blocks could not all be placed. The partial "
+            QString("The baked shapes could not all be placed. The partial "
                     "bake was removed and the raw vegetation was left intact.")
             + (rollbackError.isEmpty() ? QString()
                 : "\n\n" + rollbackError));
         return false;
     }
 
-    bool manifestPublished = true;
+    QVector<ForestBakeManifestEntry> manifestEntries;
+    manifestEntries.reserve(baked.patches.size());
     for(int index = 0; index < baked.patches.size(); ++index) {
         const ForestBakedPatch &patch = baked.patches[index];
         if(routeSaveBusy) {
             SaveProgress::set(0.95 + 0.04*index/baked.patches.size());
-            SaveProgress::report(QString("Recording PolyVeg block %1 of %2...")
+            SaveProgress::report(QString("Recording PolyVeg shape %1 of %2...")
                 .arg(index+1).arg(baked.patches.size()));
         }
         const float worldFilePositionZ = static_cast<float>(
@@ -6882,6 +6930,7 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         ForestBakeManifestEntry entry;
         entry.id = QString("%1,%2:%3,%4").arg(tileX).arg(-tileZ)
             .arg(patch.key.patchX).arg(patch.key.patchZ);
+        if(patch.partNumber > 1) entry.id += QString(":p%1").arg(patch.partNumber);
         entry.shapeFile = outputNames[index];
         entry.tileX = tileX;
         entry.tileZ = -tileZ;
@@ -6890,17 +6939,14 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         entry.positionX = patch.originX - tileX*2048.0;
         entry.positionY = patch.originY;
         entry.positionZ = worldFilePositionZ;
-        QDir().mkpath(routePath + "/OpenRails");
-        if(!ForestBakeManifest::upsert(manifestPath, entry, error)) {
-            manifestPublished = false;
-            break;
-        }
+        manifestEntries.append(entry);
     }
-    if(!manifestPublished) {
-        Undo::UndoLast();
+    QDir().mkpath(routePath + "/OpenRails");
+    if(!ForestBakeManifest::upsertAll(manifestPath, manifestEntries, error)) {
         worldTile->purgeObjects(placedBakeObjects);
+        if(!tileWasModified) worldTile->setModified(false);
         QString rollbackError;
-        if(!operationFiles.rollback(rollbackError))
+        if(!rollbackBake(rollbackError))
             error += "\n\n" + rollbackError;
         if(!polyVegBatchBake)
             singleBakeDialog.close();
@@ -6911,6 +6957,7 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         return false;
     }
 
+    for(const QString &name : outputNames) polyVegUnsavedBakeShapes.insert(name.toLower());
     operationFiles.commit();
 
     if(selectedObj != NULL && selectedObj->typeObj == GameObj::worldobj
@@ -6931,7 +6978,7 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         polyVegBatchBlockCount += placedBlocks;
     }
 
-    emit sendMsg("msg", QString("Baked %1 vegetation objects into %2 block(s) on tile %3, %4.")
+    emit sendMsg("msg", QString("Baked %1 vegetation objects into %2 shape(s) on tile %3, %4.")
         .arg(sourceObjectCount).arg(placedBlocks).arg(tileX).arg(tileZ));
     if(!polyVegBatchBake) {
         QTimer::singleShot(0, this,
@@ -6940,7 +6987,7 @@ bool RouteEditorGLWidget::bakeVegetationTile(bool usePointerTile, const QPair<in
         singleBakeDialog.close();
         if(!polyVegDisablePlantReport) {
             GuiFunct::showEditorNotice(this, "Bake PolyVeg Tile",
-                QString("Baked %1 vegetation objects into %2 short-name 4x4 block(s).\n\n"
+                QString("Baked %1 vegetation objects into %2 shape(s).\n\n"
                         "The source objects were purged from memory and Bake cannot "
                         "be undone. Save normally to keep it; delete the bake and "
                         "replant to retry.")
@@ -7296,7 +7343,7 @@ void RouteEditorGLWidget::replaceRouteForests() {
     settings.shouldCancel = [&]() { return progress.wasCanceled(); };
     settings.progress = [&](int attempts, int, int accepted, int target) {
         progress.setLabelText(QString("Generating tile %1 of %2\n%3 of %4 plants; %5 attempts\n"
-            "Already baked: %6 plants in %7 blocks")
+            "Already baked: %6 plants in %7 shapes")
             .arg(completed+1).arg(tileAreas.size()).arg(accepted).arg(target).arg(attempts)
             .arg(polyVegBatchSourceCount).arg(polyVegBatchBlockCount));
         pump();
@@ -7315,7 +7362,7 @@ void RouteEditorGLWidget::replaceRouteForests() {
     QScopedValueRollback<std::function<bool(int, int)>> bakeProgress(
         forestReplacementBakeProgress, [&](int done, int total) {
             progress.setLabelText(QString("Baking tile %1 of %2\nBake work: %3 of %4\n"
-                "Already baked: %5 plants in %6 blocks")
+                "Already baked: %5 plants in %6 shapes")
                 .arg(completed+1).arg(tileAreas.size()).arg(done).arg(total)
                 .arg(polyVegBatchSourceCount).arg(polyVegBatchBlockCount));
             return pump();
@@ -7447,7 +7494,7 @@ void RouteEditorGLWidget::replaceRouteForests() {
         }
         Undo::StateEnd();
         if(cancelled || !failure.isEmpty()) break;
-        progress.setLabelText(QString("Baking tile %1 of %2\n%3 plants on this tile\nAlready baked: %4 plants in %5 blocks")
+        progress.setLabelText(QString("Baking tile %1 of %2\n%3 plants on this tile\nAlready baked: %4 plants in %5 shapes")
             .arg(completed+1).arg(tileAreas.size()).arg(generated.candidates.size())
             .arg(polyVegBatchSourceCount).arg(polyVegBatchBlockCount));
         if(!pump()) { cancelled = true; break; }
@@ -7515,7 +7562,7 @@ void RouteEditorGLWidget::replaceRouteForests() {
         progress.close();
         GuiFunct::showEditorNotice(this, title,
             QString("Replaced %1 Forest regions across %2 merged areas and %3 processed tiles.\n\n"
-                "Baked %4 vegetation objects into %5 blocks.\nTiles limited by the per-tile cap: %6\n"
+                "Baked %4 vegetation objects into %5 shapes.\nTiles limited by the per-tile cap: %6\n"
                 "Rejected attempts: TDB %7; RDB %8; water %9; slope/terrain %10.\n"
                 "Baked tiles: %11; empty tiles: %12 (%13 below population threshold).\n\n"
                 "Outside terrain coverage: %14 tiles; %15 km2 omitted from planting.\n"
@@ -7590,7 +7637,7 @@ void RouteEditorGLWidget::bakeAllVegetation() {
     allowPolyVegBakePaint(this, 250);
     processing.close();
     GuiFunct::showEditorNotice(this, "Bake PolyVeg LOD",
-        QString("Baked %1 raw vegetation objects into %2 block(s) across %3 of %4 tile(s).\n\n"
+        QString("Baked %1 raw vegetation objects into %2 shape(s) across %3 of %4 tile(s).\n\n"
                 "The baked tiles' raw objects were purged from memory and Bake "
                 "cannot be undone. Save normally to keep it; delete bakes and "
                 "replant to retry.")
@@ -7779,18 +7826,21 @@ void RouteEditorGLWidget::purgeDiscardedGeneratedObjects(
     update();
 }
 
+bool RouteEditorGLWidget::keepPublishedPolyVegBakeFiles(QString &error) {
+    if(!polyVegBakeSession.commitPublished(Game::root + "/routes/" + Game::route,
+                                           polyVegPublishedBakeShapes, error))
+        return false;
+    polyVegUnsavedBakeShapes.subtract(polyVegPublishedBakeShapes);
+    polyVegPublishedBakeShapes.clear();
+    return true;
+}
+
 bool RouteEditorGLWidget::discardUnsavedPolyVegBakeFiles(QString &error) {
-    if(!polyVegBakeSession.rollback(error)) return false;
-    QSet<QString> removedShapes = polyVegUnsavedBakeShapes;
-    if(polyVegWorldSaveAttempted && !polyVegUnsavedBakeShapes.isEmpty()) {
-        ForestBakePruneResult result;
-        if(!ForestBakeManifest::pruneUnreferenced(Game::root+"/routes/"+Game::route,
-                result, error, &polyVegUnsavedBakeShapes)) return false;
-        for(const QString &shape : result.retainedShapes) removedShapes.remove(shape.toLower());
-    }
-    purgeDiscardedGeneratedObjects(removedShapes, true);
+    if(!keepPublishedPolyVegBakeFiles(error) || !polyVegBakeSession.rollback(error))
+        return false;
+    purgeDiscardedGeneratedObjects(polyVegUnsavedBakeShapes, true);
     polyVegUnsavedBakeShapes.clear();
-    polyVegWorldSaveAttempted = false;
+    polyVegPublishedBakeShapes.clear();
     refreshPolyVegTileCounts();
     return true;
 }
@@ -9926,6 +9976,12 @@ bool RouteEditorGLWidget::saveRoute() {
         return false;
     }
 
+    QString recoveryError;
+    if(!keepPublishedPolyVegBakeFiles(recoveryError)) {
+        GuiFunct::showEditorStopped(this, "PolyVeg Save Recovery", recoveryError);
+        return false;
+    }
+
     QScopedValueRollback<bool> saving(routeSaveBusy, true);
     PolyVegViewportFreeze saveViewportFreeze(this);
     QProgressDialog saveProgress("Preparing route save...", QString(), 0, 1000, this);
@@ -9978,24 +10034,41 @@ bool RouteEditorGLWidget::saveRoute() {
         SaveProgress::Range stage(vegetationEnd, bakingEnd);
         if(!bakeAllWires()) return false;
     }
-    polyVegBakeSession.commit();
-    polyVegWorldSaveAttempted = !polyVegUnsavedBakeShapes.isEmpty();
+    // Tile prefixes include the separator before the two block digits.
+    const auto tilePrefixLength = ForestReplacementPlan::bakeShapeName(0, 0, 0, 0).size() - 4;
+    QSet<QString> publishedTiles;
+    QMetaObject::Connection published;
+    if(!polyVegUnsavedBakeShapes.isEmpty()) {
+        published = connect(route, &Route::worldTilePublished, this,
+            [&publishedTiles, tilePrefixLength](int x, int z) {
+                publishedTiles.insert(ForestReplacementPlan::bakeShapeName(x, z, 0, 0)
+                    .left(tilePrefixLength).toLower());
+            });
+    }
     {
         SaveProgress::Range stage(bakingEnd, 0.97);
         route->save();
     }
+    disconnect(published);
     if(!route->lastSaveSucceeded()){
+        for(const auto &shape : polyVegUnsavedBakeShapes)
+            if(publishedTiles.contains(shape.left(tilePrefixLength)))
+                polyVegPublishedBakeShapes.insert(shape);
+        QString error;
+        if(!keepPublishedPolyVegBakeFiles(error))
+            GuiFunct::showEditorStopped(this, "PolyVeg Save Recovery", error);
         emit updStatus(QString("stat0"), QString("SAVE FAILED"));
         return false;
     }
+    polyVegBakeSession.commit();
+    polyVegUnsavedBakeShapes.clear();
+    polyVegPublishedBakeShapes.clear();
     SaveProgress::report("Finishing generated wire cleanup...");
     {
         SaveProgress::Range stage(0.97, 1);
         if(!cleanupWireAssets()) return false;
     }
     wireUnsavedBakes.clear();
-    polyVegUnsavedBakeShapes.clear();
-    polyVegWorldSaveAttempted = false;
 
     QVector<QString> remainingItems;
     getUnsavedInfo(remainingItems);

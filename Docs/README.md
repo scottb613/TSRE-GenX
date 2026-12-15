@@ -1,43 +1,44 @@
-# TSRE GenX v0.25 - Track and Road Database Protection
+# TSRE GenX v0.26
 
 TSRE GenX is a 64-bit Windows route editor for Microsoft Train Simulator and
 Open Rails routes, with Qt 6/CMake, terrain and map tools, Dynamic Track,
 PolyVeg, Activity Builder and Consist Builder.
 
-> **Version v0.25.** Both supported Windows Release builds passed 39 automated tests. The optional ACE corpus test was skipped in both builds.
+> **Version v0.26.** MinGW and MSVC Release each passed 38 automated tests. Both skipped the optional ACE corpus test. Live acceptance passed.
 
-## Major Updates Since v0.24
+## Major Updates Since v0.25
+
+### PolyVeg baking
+
+- **Dense vegetation in Open Rails.** Bake splits dense blocks into shapes
+  with at most 60,000 vertices. Plant placement and density are preserved.
+  Replant and rebake affected areas, using a pre-bake backup where available.
+- **Placement and recovery.** Bake preserves the calculated position and
+  rotation with Stick Target enabled. After a partial save, discard keeps
+  bakes for world tiles already written and rolls back the unwritten bakes.
 
 ### Route editing and recovery
 
-- **Track and road database protection.** Write TDB off blocks changes to the
-  track and road databases, including database-backed interactives. Blocked
-  commands play the editor error buzzer when sounds are enabled.
-- **Manual track editing.** With Write TDB on and AutoTDB off, press Z to add
-  or remove selected track or road. The F7 Control Panel cycles the database
-  modes and prevents disabling writes while database edits are pending.
-- **Open Rails turntables.** Setup suggests dimensions for more turntable
-  shapes and lets you review the pivot, diameter and optional rotation limit.
+- **Write TDB protection.** Position and rotation edits to registered track,
+  road and interactive objects respect the database write setting. This also
+  covers both signal offsets and Undo of protected transforms.
+- **Crossing warning.** Z asks for confirmation before a cut that can disconnect
+  a level crossing.
 
-### Editor feedback
-
-- **Route jumps.** The completion chirp plays after the first destination frame.
 
 ## Installation
 
-The binary asset is **`tsre-scomod-v0.25.zip`** with its `.sha256` companion.
-The binary package uses the MSVC v143 build and its matching runtime.
+The binary asset is **`tsre-scomod-v0.26.zip`** with its `.sha256` companion.
+The binary package uses MinGW 13.1 and its matching Qt 6 runtime.
 
-1. Download the binary ZIP and matching checksum from the v0.25 release.
+1. Download the binary ZIP and matching checksum from the v0.26 release.
    GitHub's automatic source archives are not the runnable Windows package.
 2. Verify the ZIP against its SHA-256 companion.
 3. Extract the **complete archive** to a permanent writable location.
 4. Run **`AddShortcutDesktop.cmd`** from the extracted folder.
 5. Launch through the generated **TSRE GenX** shortcut. Move the shortcut only
    after creating it, and keep the extracted application folder intact.
-6. If the Microsoft Visual C++ runtime is unavailable, run the included
-   `vc_redist.x64.exe` installer before starting the editor.
-7. Keep the executable, matched runtime libraries, plugins, assets and documents
+6. Keep the executable, matched runtime libraries, plugins, assets and documents
    together. Do not mix compiler runtimes or copy only a new executable into an old pack.
 
 Back up routes before terrain conforming, water processing, route-wide saves,
@@ -62,8 +63,8 @@ final upload copy and retain your editable route separately.
 
 ## Source and Documentation
 
-The **v0.25** tag identifies the source for the matching release package. `tsre-scomod-wip` remains the maintained public source branch.
-`TEST-MATRIX-v0.25.md` records build hashes, tests and manual coverage. Verify the
+The **v0.26** tag identifies the source for the matching release package. `tsre-scomod-wip` remains the maintained public source branch.
+`TEST-MATRIX-v0.26.md` records build hashes, tests and manual coverage. Verify the
 binary ZIP with its matching SHA-256 companion before extraction.
 
 The package includes Pack for Distro and Static Object Copy To guides, plus

@@ -51,6 +51,7 @@ struct ForestBakedPatch {
     double originX = 0.0, originY = 0.0, originZ = 0.0;
     QVector<ForestShapeMesh> meshes;
     int sourceInstanceCount = 0;
+    int partNumber = 1;
 };
 
 struct ForestPatchBakeResult {
@@ -71,6 +72,8 @@ public:
 
 class ForestPatchBaker {
 public:
+    // Open Rails uses 16-bit indices across all textures in a sub-object.
+    static constexpr int MaxShapeVertices = 60000;
     static ForestPatchBakeResult bake(const QVector<ForestBakeInstance> &instances,
                                        int patchSpan = 1,
                                        const std::function<bool(int, int)> &progress = {});
